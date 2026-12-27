@@ -435,6 +435,11 @@ cc_u16f M68kReadCallbackWithCycleWithDMA(const void* const user_data, const cc_u
 			/* Cartridge, Mega CD. */
 			if (((address & 0x400000) != 0) != clownmdemu->state.cartridge_inserted)
 			{
+				if (svp_on) /* raspmetal: Virtua Racing's chip */
+				{
+					value = svp_read(address & 0x3FFFFF, is_vdp_dma);
+					break;
+				}
 				uint16_t cart_value; /* raspmetal: the EEPROM and the J-Cart */
 				if ((address & 0x200000) != 0 && drive_cart != NULL && drive_cart_read(clownmdemu, address, &cart_value))
 				{
@@ -785,6 +790,11 @@ cc_u16f M68kReadCallbackWithCycleWithDMA(const void* const user_data, const cc_u
 
 					break;
 
+				case (0xA15000 - 0xA00000) / 0x1000: /* raspmetal: Virtua Racing's chip */
+					if (svp_on)
+						value = svp_read_register(address);
+					break;
+
 				default:
 					LOG_MAIN_CPU_BUS_ERROR_1("Attempted to read invalid IO address 0x%" CC_PRIXFAST32, address);
 					break;
@@ -914,6 +924,11 @@ void M68kWriteCallbackWithCycle(const void* const user_data, const cc_u32f addre
 			/* Cartridge, Mega CD. */
 			if (((address & 0x400000) != 0) != clownmdemu->state.cartridge_inserted)
 			{
+				if (svp_on) /* raspmetal: Virtua Racing's chip */
+				{
+					svp_write(address & 0x3FFFFF, value, do_high_byte, do_low_byte);
+					break;
+				}
 				if ((address & 0x200000) != 0 && drive_cart != NULL && drive_cart_write(clownmdemu, address, value, do_high_byte, do_low_byte))
 				{
 					/* raspmetal: the EEPROM and the J-Cart */
@@ -1321,6 +1336,11 @@ void M68kWriteCallbackWithCycle(const void* const user_data, const cc_u32f addre
 						LOG_MAIN_CPU_BUS_ERROR_1("Attempted to write invalid cartridge register address 0x%" CC_PRIXFAST32, address);
 					}
 
+					break;
+
+				case (0xA15000 - 0xA00000) / 0x1000: /* raspmetal: Virtua Racing's chip */
+					if (svp_on)
+						svp_write_register(address, value);
 					break;
 
 				default:

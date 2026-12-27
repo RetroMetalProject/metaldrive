@@ -166,19 +166,19 @@ static int header_regions(const uint8_t field[4])
 static const char *not_supported(const uint8_t *rom, size_t size)
 {
     if (size < 0x200) return "Not a Mega Drive game";
-    const char *const id = (const char *)rom + 0x183;
-    if (!strncmp(id, "MK-1229", 7) || !strncmp(id, "G-7001", 6)) return "Virtua Racing isn't supported: it needs the SVP chip";
     if (!memcmp(rom + 0x100, "SEGA 32X", 8)) return "32X games aren't supported";
     return NULL;
 }
 
 static void unload(void)
 {
+    svp_sync();
     if (s_mixer_on) Mixer_Deinitialise(&s_mixer);
     s_mixer_on = s_loaded = false;
     free(s_rom);
     s_rom = NULL;
     drive_cart = NULL;
+    svp_on = 0;
 }
 
 static esp_err_t load(const char *name, uint8_t *rom, size_t size)
@@ -206,6 +206,7 @@ static esp_err_t load(const char *name, uint8_t *rom, size_t size)
     }
     for (uint32_t i = 0; i < s_rom_words; i++) s_rom[i] = (uint16_t)(rom[2 * i] << 8 | rom[2 * i + 1]);
     s_rom_crc = emu_crc32(0, rom, size);
+    const bool chip = svp_wanted(rom, size);
     drive_cart_find(rom, size);
     free(own);
 
@@ -236,6 +237,7 @@ static esp_err_t load(const char *name, uint8_t *rom, size_t size)
     }
     s_sum[0] = s_sum[1] = s_summed = s_sound_n = 0;
     ClownMDEmu_SetCartridge(&s_md, s_rom, s_rom_words);
+    if (chip) svp_start(s_rom, s_rom_words);    // Virtua Racing's
     ClownMDEmu_HardReset(&s_md, cc_true, cc_false);
     s_loaded = true;
     printf("drive: %s: %u bytes, %s, EEPROM %u, J-Cart %s\n", name, (unsigned)size, s_pal ? "PAL" : "NTSC",
@@ -279,6 +281,7 @@ static const int16_t *samples_stereo(int *n) { *n = s_sound_n; return s_sound; }
 
 static void reset(void)                 // the console's button
 {
+    if (svp_on) svp_reset();
     ClownMDEmu_SoftReset(&s_md, cc_true, cc_false);
 }
 
@@ -330,6 +333,8 @@ static int drive_state_save(const char *path)
     FILE *const f = fopen(path, "wb");
     bool ok = f && fwrite(state_header(), sizeof(state_header_t), 1, f) == 1;
     for (int i = 0; i < 3 && ok; i++) ok = fwrite((char *)s + PARTS[i].from, PARTS[i].to - PARTS[i].from, 1, f) == 1;
+    svp_sync();
+    if (ok && svp_on) ok = fwrite(&svp, sizeof(svp), 1, f) == 1;        // Virtua Racing's states only
     if (f && fclose(f) != 0) ok = false;
     free(s);
     return ok ? 0 : -1;
@@ -343,8 +348,15 @@ static int drive_state_load(const char *path)
     state_header_t h;
     bool ok = s && fread(&h, sizeof(h), 1, f) == 1 && memcmp(&h, state_header(), sizeof(h)) == 0;
     for (int i = 0; i < 3 && ok; i++) ok = fread((char *)s + PARTS[i].from, PARTS[i].to - PARTS[i].from, 1, f) == 1;
+    static svp_state_t chip;
+    if (ok && svp_on) ok = fread(&chip, sizeof(chip), 1, f) == 1;
     fclose(f);
     if (ok) {
+        if (svp_on) {
+            svp_sync();
+            svp = chip;
+            svp_loaded();
+        }
         ClownMDEmu_LoadState(&s_md, &s->core);
         s_md.controller_manager.state = s->pads;
         memcpy(s_colour, s->colour, sizeof(s_colour));

@@ -6,10 +6,10 @@ the apps of a RETROMETAL card, whose [launcher](https://github.com/RetroMetalPro
 the project's signed [catalog](https://github.com/RetroMetalProject/catalog). Put your games (`.md`, `.bin`, `.gen`, `.smd`)
 in the `MD/` folder. No game comes with it. Mega Drive is a trademark of Sega; MetalDrive is not affiliated with Sega.
 
-It keeps the cartridges' saves, static RAM and EEPROM, and takes four pads in Codemasters' J-Cart games. The Mega-CD, the 32X
-and Virtua Racing's SVP chip are not supported.
+It keeps the cartridges' saves, static RAM and EEPROM, and takes four pads in Codemasters' J-Cart games. It plays
+Virtua Racing, with its SVP chip. The Mega-CD and the 32X are not supported.
 
-This is the source of MetalDrive 0.5.0 beta (build `fadf6db1`, shown in its ABOUT).
+This is the source of MetalDrive 0.5.0.1 beta (build `114cdf23`, shown in its ABOUT).
 
 **MetalDrive is not the official clownmdemu.** It uses the core of [clownmdemu](https://github.com/Clownacy/clownmdemu-core),
 modified for the Raspberry Pi. Its author gives it no support: please report its problems here, not there.
@@ -45,14 +45,15 @@ for the Raspberry Pi 4 Model B and 400 and `kernel_2712.img` for the Raspberry P
 Pi 4's start code (Circle's `boot/armstub`). `release.py` packs them into `out/release/`, one zip for every model as
 the catalog offers it (MetalDrive's folder on a RETROMETAL card, `APPS/metaldrive/`), with `SHA256SUMS`.
 
-**Releases:** GitHub Actions builds each tag, `v<version>` (this one `v0.5.0-beta`), in these steps and publishes the
+**Releases:** GitHub Actions builds each tag, `v<version>` (this one `v0.5.0.1-beta`), in these steps and publishes the
 zip. Built with the same toolchain, in any folder without spaces in its path, the kernels are byte-identical to the
 release's.
 
 ## What is where
 
 - `apps/metaldrive/`: MetalDrive itself: the machine (`machine/`: clownmdemu's core as a machine of the platform, the
-  cartridges' EEPROM and J-Cart, the outer screen) and clownmdemu (`third_party/`);
+  cartridges' EEPROM and J-Cart, the SVP on the Pi 3's second core, the outer screen), clownmdemu and the SVP
+  (`third_party/`);
 - `components/emu_platform/`: the platform under it, shared with the other emulators: the screens and menus
   (`emu_outer.cpp`), FILES (`emu_files.cpp`), video, sound, input, the card;
 - `components/filecmd/`: File Commander;
@@ -69,6 +70,7 @@ MetalDrive stands on other people's work. Thank you.
 
 - [clownmdemu](https://github.com/Clownacy/clownmdemu-core), by Clownacy: the Mega Drive emulator at its heart, with its own
   68000 and Z80.
+- [MAME](https://github.com/mamedev/mame)'s SVP, Virtua Racing's chip, by Pierpaolo Prazzoli, Grazvydas Ignotas and Fabio Priuli.
 - [BlastEm](https://www.retrodev.com/blastem/), by Michael Pavone: its table of the cartridges with an EEPROM.
 
 ### The platform

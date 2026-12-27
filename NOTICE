@@ -1,10 +1,15 @@
-MetalDrive 0.5.0 beta, build fadf6db1: our changes to code that is other people's (GPLv3 section 5(a))
+MetalDrive 0.5.0.1 beta, build 114cdf23: our changes to code that is other people's (GPLv3 section 5(a))
 
 apps/metaldrive/third_party/clownmdemu/
   Clownacy's clownmdemu-core (f6af78d) and mixer.h of clownmdemu-frontend-common (4309aea), copied on 2026-12-27 and
   changed that day, each change marked raspmetal: the cartridges' EEPROM and J-Cart on the 68000's bus, from
   apps/metaldrive/machine/drive_cart.c (source/bus-main-m68k.c, source/clownmdemu.h); a game with an EEPROM has no static
-  RAM (source/clownmdemu.c); the Mega-CD's boot ROM left out (source/bus-main-m68k.c).
+  RAM (source/clownmdemu.c); the Mega-CD's boot ROM left out (source/bus-main-m68k.c); Virtua Racing's chip on the bus and run
+  each line (source/bus-main-m68k.c, source/clownmdemu.c, source/clownmdemu.h) and its copies to video memory
+  (source/vdp.c); the planes and the sprites drawn eight pixels at once (source/vdp.c).
+
+apps/metaldrive/third_party/svp/
+  MAME's SSP1601 and SVP (ssp1601.cpp, svp.cpp), made in C on 2026-12-27: the changes are named at the head of svp.c.
 
 patches/circle/
   Changes to Circle's files, each patch applied by build.sh to a copy of the files it names (Circle itself is left

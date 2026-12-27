@@ -20,7 +20,7 @@
 
 <main id="top">
 <h1 class="title">METALDRIVE</h1>
-<p class="lead">La Mega Drive de Sega para la Raspberry Pi · versión 0.5.0 beta</p>
+<p class="lead">La Mega Drive de Sega para la Raspberry Pi · versión 0.5.0.1 beta</p>
 
 <nav class="toc">
 <ol>
@@ -102,8 +102,8 @@ También puedes hacer carpetas dentro. Pon el cursor sobre un juego y pulsa <kbd
   <li><b>La consola se elige sola.</b> El cartucho dice para qué países es; MetalDrive toma el primero de Estados Unidos, Japón
   y Europa. USA y JPN van a 60 Hz, EUR a 50 Hz.</li>
   <li><b>En una carpeta con más de 256 entradas</b> no se muestra la consola, para que la lista se abra al momento.</li>
-  <li><b>Lo que no funciona</b>: los juegos de Mega-CD y de 32X, y Virtua Racing, cuyo cartucho lleva un chip propio. Con los de
-  32X y con Virtua Racing, MetalDrive avisa.</li>
+  <li><b>Lo que no funciona</b>: los juegos de Mega-CD y de 32X. Con los de 32X, MetalDrive avisa.</li>
+  <li><b>Virtua Racing</b>, cuyo cartucho lleva un chip propio para el 3D, sí funciona, a la velocidad de la consola.</li>
 </ul>
 <figure><img src="images/game.png" alt="Un juego en marcha" width="1280" height="720">
 <figcaption>Un juego arrancado desde GAMES: L'Abbaye des Morts.</figcaption></figure>
@@ -208,8 +208,7 @@ borrarlo deja la carpeta <code>MD</code> como está: tus juegos y tus partidas s
   <tr><th>Qué pasa</th><th>Qué hacer</th></tr>
   <tr><td>«No games here.»</td><td>La carpeta no tiene juegos: copia en ella los tuyos, sin comprimir, o ve a otra carpeta
   (sección 4).</td></tr>
-  <tr><td>«Virtua Racing isn't supported», «32X games aren't supported»</td><td>MetalDrive no puede con ellos (sección
-  4).</td></tr>
+  <tr><td>«32X games aren't supported»</td><td>MetalDrive no puede con ellos (sección 4).</td></tr>
   <tr><td>Un estado no se carga</td><td>Puede ser de otra versión de MetalDrive (5.2).</td></tr>
   <tr><td>Una partida se pierde al apagar</td><td>Abre el menú antes de apagar la Pi (5.1).</td></tr>
   <tr><td>Un mando no hace nada en un juego</td><td>INPUT: ¿qué jugador es? Los jugadores 3 y 4 solo juegan en algunos juegos
@@ -234,8 +233,9 @@ que va dentro, está bajo la Licencia Pública General Affero de GNU, versión 3
 <p><b>MetalDrive no es el clownmdemu oficial.</b> Usa el núcleo de
 <a href="https://github.com/Clownacy/clownmdemu-core">clownmdemu</a>, modificado; su autor no le da soporte.</p>
 <p>La emulación: <a href="https://github.com/Clownacy/clownmdemu-core">clownmdemu</a>, de Clownacy, el emulador de Mega Drive que
-es el corazón de MetalDrive, con su propio 68000 y su propio Z80; <a href="https://www.retrodev.com/blastem/">BlastEm</a>, de
-Michael Pavone: su tabla de los cartuchos con EEPROM.</p>
+es el corazón de MetalDrive, con su propio 68000 y su propio Z80; el SVP de
+<a href="https://github.com/mamedev/mame">MAME</a>, el chip de Virtua Racing, de Pierpaolo Prazzoli, Grazvydas Ignotas y Fabio
+Priuli; <a href="https://www.retrodev.com/blastem/">BlastEm</a>, de Michael Pavone: su tabla de los cartuchos con EEPROM.</p>
 <p>La plataforma: <a href="https://github.com/rsta2/circle">Circle</a>, de Rene Stange, el entorno C++ bare metal para
 la Raspberry Pi sobre el que está construido, con FatFs de ChaN, el código de arranque de la Pi 4 (Raspberry Pi Ltd y
 Stephen Warren) y el controlador Wi-Fi portado de Plan 9; <a href="https://github.com/smuehlst/circle-stdlib">circle-stdlib</a>,
@@ -250,7 +250,7 @@ Pi</a>), de Raspberry Pi Ltd, que lleva el zip de la versión.</p>
 <p>Raspberry Pi es una marca de Raspberry Pi Ltd. Mega Drive es una marca de Sega; MetalDrive no está
 afiliado a Sega.</p>
 
-<footer>MetalDrive 0.5.0 beta · © 2026 David Programa · <a href="https://retrometalproject.github.io/launcher/es.html">Guía de RetroMetal</a></footer>
+<footer>MetalDrive 0.5.0.1 beta · © 2026 David Programa · <a href="https://retrometalproject.github.io/launcher/es.html">Guía de RetroMetal</a></footer>
 </main>
 </body>
 </html>

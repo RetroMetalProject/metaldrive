@@ -443,6 +443,36 @@ static cc_u16f GetVScrollValue(const VDP* const vdp, const cc_u8f plane_index, c
 	}
 }
 
+/* raspmetal: blit_lookup.normal's work, eight pixels at once. 'colours' holds the new pixels' palette line indices, a byte
+   each; 'attributes' their palette line and priority, as in a metapixel. */
+typedef unsigned char PixelVector __attribute__((vector_size(8)));
+
+static __inline__ PixelVector BlitPixels(const PixelVector old, const PixelVector colours, const PixelVector attributes)
+{
+	const PixelVector draw = (PixelVector)(colours != 0) & ((PixelVector)((old & 0x0F) == 0) | (PixelVector)((old & 0x40) == 0) | (PixelVector)((attributes & 0x40) != 0));
+
+	return (draw & (colours | attributes)) | (~draw & old) | (old & 0x80) | ((attributes & 0x40) << 1);
+}
+
+static __inline__ void BlitTileRow(cc_u8l* const metapixels, const cc_u8l* const row, const cc_bool x_flip, const cc_u8f attributes)
+{
+	unsigned long long pixels = (unsigned long long)row[0] | (unsigned long long)row[1] << 16 | (unsigned long long)row[2] << 32 | (unsigned long long)row[3] << 48;
+	PixelVector old, colours;
+
+	if (pixels == 0 && (attributes & 0x40) == 0)
+		return;
+
+	/* The left pixel in the lowest byte. */
+	pixels = ((pixels >> 4) & 0x000F000F000F000F) | ((pixels & 0x000F000F000F000F) << 8);
+	if (x_flip)
+		pixels = __builtin_bswap64(pixels);
+
+	memcpy(&colours, &pixels, sizeof(colours));
+	memcpy(&old, metapixels, sizeof(old));
+	old = BlitPixels(old, colours, (PixelVector){0} + (unsigned char)attributes);
+	memcpy(metapixels, &old, sizeof(old));
+}
+
 static void RenderTilePair(const VDP* const vdp, const cc_u16f pixel_y_in_plane, const cc_u32f vram_address, const cc_u32f base_tile_vram_address, cc_u8l** const metapixels_pointer_pointer, const BlitLookup* const blit_lookup_list)
 {
 	const VDP_State* const state = &vdp->state;
@@ -471,17 +501,24 @@ static void RenderTilePair(const VDP* const vdp, const cc_u16f pixel_y_in_plane,
 		const cc_u8f nybble_shift_2 = 4 & x_flip;
 		const cc_u8f nybble_shift_1 = 4 ^ nybble_shift_2;
 
-		const BlitLookupLower* const blit_lookup = &blit_lookup_list->lower[(word >> 9) & 0x70];
+		const BlitLookupLower* const blit_lookup_lower = &blit_lookup_list->lower[(word >> 9) & 0x70];
 
 		cc_u8f j;
+
+		if (blit_lookup_list == &blit_lookup.normal && !state->extended_vram_enabled) /* raspmetal */
+		{
+			BlitTileRow(metapixels_pointer, &state->vram[tile_row_vram_address & 0xFFFF], x_flip != 0, (word >> 9) & 0x70);
+			metapixels_pointer += TILE_WIDTH;
+			continue;
+		}
 
 		for (j = 0; j < TILE_WIDTH / 2; ++j)
 		{
 			const cc_u8f byte = ReadVRAM(state, (tile_row_vram_address + j) ^ byte_index_xor);
 
-			*metapixels_pointer = blit_lookup[(byte >> nybble_shift_1) & 0xF].pixels[*metapixels_pointer];
+			*metapixels_pointer = blit_lookup_lower[(byte >> nybble_shift_1) & 0xF].pixels[*metapixels_pointer];
 			++metapixels_pointer;
-			*metapixels_pointer = blit_lookup[(byte >> nybble_shift_2) & 0xF].pixels[*metapixels_pointer];
+			*metapixels_pointer = blit_lookup_lower[(byte >> nybble_shift_2) & 0xF].pixels[*metapixels_pointer];
 			++metapixels_pointer;
 		}
 	}
@@ -762,9 +799,24 @@ static void RenderSpritePlane(cc_u8l* const plane_metapixels, cc_u8l* const spri
 	const cc_u8l *sprite_metapixels_pointer = &sprite_metapixels[left_boundary_pixels];
 	cc_u8l *plane_metapixels_pointer = &plane_metapixels[left_boundary_pixels];
 
-	cc_u16f i;
+	cc_u16f i = left_boundary_pixels;
 
-	for (i = left_boundary_pixels; i < right_boundary_pixels; ++i)
+	if (blit_lookup_list == &blit_lookup.normal) /* raspmetal */
+	{
+		for (; i + 8 <= right_boundary_pixels; i += 8)
+		{
+			PixelVector old, new_pixels;
+
+			memcpy(&old, plane_metapixels_pointer, sizeof(old));
+			memcpy(&new_pixels, sprite_metapixels_pointer, sizeof(new_pixels));
+			old = BlitPixels(old, new_pixels & 0x0F, new_pixels & 0x70) & (unsigned char)mask;
+			memcpy(plane_metapixels_pointer, &old, sizeof(old));
+			plane_metapixels_pointer += 8;
+			sprite_metapixels_pointer += 8;
+		}
+	}
+
+	for (; i < right_boundary_pixels; ++i)
 	{
 		*plane_metapixels_pointer = blit_lookup_list->lower[*sprite_metapixels_pointer].pixels[*plane_metapixels_pointer] & mask;
 		++plane_metapixels_pointer;
@@ -1348,6 +1400,39 @@ void VDP_WriteControl(VDP* const vdp, const cc_u16f value, const VDP_ColourUpdat
 			/* TODO: Use this variable for the below loop? */
 			const cc_u32f total_reads = state->dma.length == 0 ? 0x10000 : state->dma.length;
 			dma_transfer_begin_callback((void*)read_callback_user_data, total_reads << (state->access.selected_buffer == VDP_ACCESS_VRAM && !state->extended_vram_enabled), target_cycle);
+		}
+
+		if (svp_on && state->dma.mode == VDP_DMA_MODE_MEMORY_TO_VRAM && state->access.selected_buffer == VDP_ACCESS_VRAM && !state->extended_vram_enabled && state->dma.source_address_high < 0x400000 >> 17)
+		{
+			/* raspmetal: Virtua Racing's pictures, thousands of words a frame: the loop below without its calls */
+			const cc_u32f sprite_table = GetSpriteTableAddress(state);
+			const cc_u32f sprite_table_size = VDP_GetExtendedScreenWidthInTiles(vdp) * 2 * 8;
+			cc_u32f remaining = state->dma.length == 0 ? 0x10000 : state->dma.length;
+
+			for (; remaining != 0; --remaining)
+			{
+				const cc_u32f address = state->access.address_register;
+				const cc_u16f value = svp_read(((cc_u32f)state->dma.source_address_high << 17) | ((cc_u32f)state->dma.source_address_low << 1), cc_true);
+
+				UpdateFakeFIFO(state, value);
+
+				if ((address | 1) - sprite_table < sprite_table_size || (address & ~(cc_u32f)1) - sprite_table < sprite_table_size)
+				{
+					WriteVRAM(vdp, address ^ 0, (cc_u8f)(value & 0xFF));
+					WriteVRAM(vdp, address ^ 1, (cc_u8f)(value >> 8));
+				}
+				else
+				{
+					state->vram[(address & 0xFFFF) ^ 1] = value & 0xFF;
+					state->vram[(address & 0xFFFF)] = value >> 8;
+				}
+
+				IncrementAccessAddressRegister(state);
+				state->dma.source_address_low = (state->dma.source_address_low + 1) & 0xFFFF;
+			}
+
+			state->dma.length = 0;
+			return;
 		}
 
 		do

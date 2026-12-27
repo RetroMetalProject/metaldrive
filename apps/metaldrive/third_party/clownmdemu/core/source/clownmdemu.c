@@ -284,6 +284,9 @@ void ClownMDEmu_Iterate(ClownMDEmu* const clownmdemu)
 	{
 		state->current_scanline = scanline;
 
+		if (svp_on) /* raspmetal: Virtua Racing's chip, a line's worth */
+			svp_run(svp_line);
+
 		if (scanline >= 0 && scanline < console_vertical_resolution)
 		{
 			VDP_BeginScanline(&clownmdemu->vdp);

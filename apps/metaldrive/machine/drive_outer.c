@@ -22,8 +22,8 @@ const emu_outer_t drive_outer = {
 	{RMLOOK_DECO_VERTICAL, 2, {RMLOOK_RGB (0xFF, 0x00, 0x00), RMLOOK_RGB (0x19, 0x93, 0x32)}},	/* the Japanese logo's red and green */
 	1, {{"GAMES", s_Exts, "MD", "No games here."}},
 	{"The Sega Mega Drive for the Raspberry Pi",
-	 "Built on Circle (Rene Stange) and circle-stdlib (Stephan M\xFChlstrasser); clownmdemu (Clownacy). The cartridges' "
-	 "EEPROM table from BlastEm's (Michael Pavone).",
+	 "Built on Circle (Rene Stange) and circle-stdlib (Stephan M\xFChlstrasser); clownmdemu (Clownacy). The SVP from "
+	 "MAME's (Pierpaolo Prazzoli, Grazvydas Ignotas, Fabio Priuli). The cartridges' EEPROM table from BlastEm's (Michael Pavone).",
 	 "Put your games in the MD/ folder. Not affiliated with Sega.", 0},
 	3, s_Controls,
 	"MetalDrive", METALDRIVE_VERSION, "https://github.com/RetroMetalProject/metaldrive", 0,

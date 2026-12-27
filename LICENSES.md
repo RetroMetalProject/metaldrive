@@ -1,6 +1,6 @@
 # Licences
 
-MetalDrive 0.5.0 beta, build fadf6db1. Everything here not listed below is MetalDrive's own: **GPL-3.0-or-later**,
+MetalDrive 0.5.0.1 beta, build 114cdf23. Everything here not listed below is MetalDrive's own: **GPL-3.0-or-later**,
 Copyright (c) 2026 David Crespo Tascón (`COPYING`).
 
 The kernels join GPL-3.0 code and clownmdemu's AGPL-3.0 code, as section 13 of both licences allows: each part keeps its own.
@@ -9,6 +9,7 @@ The kernels join GPL-3.0 code and clownmdemu's AGPL-3.0 code, as section 13 of b
 |---|---|---|
 | `apps/metaldrive/third_party/clownmdemu/` | AGPL-3.0-or-later (`LICENCE.txt`), Copyright (c) Clownacy | clownmdemu's core (github.com/Clownacy/clownmdemu-core, `f6af78d`), its 68000 (`libraries/clown68000/`) and its Z80 (`libraries/clownz80/`), and `mixer.h` (github.com/Clownacy/clownmdemu-frontend-common, `4309aea`); our changes marked `raspmetal:` (`NOTICE`). Not the official version. The Mega-CD's boot ROM is left out |
 | `clowncommon/` in it | 0BSD-style (`licence.txt`) | Clownacy's common header, unchanged |
+| `apps/metaldrive/third_party/svp/` | BSD-3-Clause (`LICENSE`), Copyright (c) Pierpaolo Prazzoli, Grazvydas Ignotas, Fabio Priuli | The SVP, Virtua Racing's chip, made in C from MAME's `src/devices/cpu/ssp1601/ssp1601.cpp` and `src/devices/bus/megadrive/svp.cpp` (github.com/mamedev/mame); our changes, under the same licence, are named at the head of `svp.c` |
 | `apps/metaldrive/machine/drive_cart.c`'s table | GPL-3.0-or-later | Which cartridges have an EEPROM, and how it is wired: facts from BlastEm's `rom.db` (Michael Pavone, GPL-3.0-or-later); BlastEm's code is not used |
 | `components/rmui/fonts/` | Public domain | Made by `tools/psf2c.py` from console-setup's Terminus Bold and VGA fonts ("All console fonts are public domain by nature") |
 | `components/rmnetui/web/*.woff2` | Public domain | The file server's page's web fonts, made from the Terminus fonts above |
