@@ -1,0 +1,4 @@
+# The launcher's text for this app
+title MetalDrive
+kind system
+text Sega Mega Drive / Genesis.

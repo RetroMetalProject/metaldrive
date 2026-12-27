@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copyright (c) 2026 David Crespo Tascón
+     MetalDrive's guide, English. MetalDrive only: the card, the launcher and the sections every app shares are in the
+     RetroMetal guide (RaspMetal's guides/retrometal/, on the launcher repository's Pages), linked from here. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MetalDrive guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="name" href="#top">METALDRIVE</a>
+  <span class="lang"><a class="on" href="en.html">English</a> <a href="es.html">Español</a></span>
+  <span class="stripes" aria-hidden="true"></span>
+</header>
+
+<main id="top">
+<h1 class="title">METALDRIVE</h1>
+<p class="lead">The Sega Mega Drive for the Raspberry Pi · version 0.5.0 beta</p>
+
+<nav class="toc">
+<ol>
+  <li><a href="#start">Quick start</a></li>
+  <li><a href="#need">What MetalDrive needs</a></li>
+  <li><a href="#outer">The outer screen</a></li>
+  <li><a href="#play">GAMES: play a game</a></li>
+  <li><a href="#saving">Saving: the game's own and states</a></li>
+  <li><a href="#controls">Controls</a></li>
+  <li><a href="#menu">The menu during a game</a></li>
+  <li><a href="#settings">SETTINGS and ABOUT</a></li>
+  <li><a href="#trouble">Troubleshooting</a></li>
+  <li><a href="#credits">Credits and licences</a></li>
+</ol>
+</nav>
+
+<h2 id="start"><span class="n">1.</span> Quick start</h2>
+<p>MetalDrive is the Mega Drive, Sega's console of 1988 (the Genesis in America), on the Raspberry Pi, through Clownacy's
+clownmdemu. It is one of the apps of RetroMetal, a card for the Raspberry Pi that starts into a menu, the launcher. The
+<a href="https://retrometalproject.github.io/launcher/en.html">RetroMetal guide</a> explains the card and the launcher;
+in short:</p>
+<ol class="steps">
+  <li>Make a RetroMetal card: download the starter card and unzip it onto a FAT32 micro SD card
+  (<a href="https://retrometalproject.github.io/launcher/en.html#card">RetroMetal guide, 3</a>).</li>
+  <li>Start the Pi with it, with the network on: a cable, or Wi-Fi joined in NETWORK
+  (<a href="https://retrometalproject.github.io/launcher/en.html#network">5</a>).</li>
+  <li>In CATALOG, put the cursor on MetalDrive and press <kbd>ENTER</kbd> twice
+  (<a href="https://retrometalproject.github.io/launcher/en.html#catalog">6</a>).</li>
+  <li>In APPS, start MetalDrive (<a href="https://retrometalproject.github.io/launcher/en.html#apps">7</a>).</li>
+  <li>Copy your games onto the card and start one from GAMES (section 4).</li>
+</ol>
+<p>The games you bring yourself. MetalDrive needs no BIOS or other files.</p>
+<p>MetalDrive's FILES, INPUT and NETWORK sections, and the video rows of its SETTINGS, are the launcher's: the RetroMetal
+guide explains them.</p>
+
+<h2 id="need"><span class="n">2.</span> What MetalDrive needs</h2>
+<ul>
+  <li>A <b>Raspberry Pi 3 Model B or B+</b>, a <b>Raspberry Pi 4 Model B</b>, a <b>Raspberry Pi 400</b> or a
+  <b>Raspberry Pi 5</b>, with what the
+  <a href="https://retrometalproject.github.io/launcher/en.html#need">RetroMetal guide</a> lists: a card, a display,
+  the network.</li>
+  <li>A <b>USB pad</b> or a <b>USB keyboard</b>. Up to four pads: two in most games, four in the games made for it (6.2).</li>
+  <li><b>Your games</b>: cartridge images (<code>.md</code>, <code>.bin</code>, <code>.gen</code>, <code>.smd</code>), not
+  zipped.</li>
+</ul>
+
+<h2 id="outer"><span class="n">3.</span> The outer screen</h2>
+<p>This is MetalDrive's own screen, shown while no game is running. It has six sections across the top:</p>
+<ul>
+  <li><b>GAMES</b>: your games (section 4);</li>
+  <li><b>FILES</b>, <b>INPUT</b>, <b>NETWORK</b>: as in the launcher (RetroMetal guide,
+  <a href="https://retrometalproject.github.io/launcher/en.html#files">8</a>,
+  <a href="https://retrometalproject.github.io/launcher/en.html#input">9</a> and
+  <a href="https://retrometalproject.github.io/launcher/en.html#network">5</a>);</li>
+  <li><b>SETTINGS</b>: the picture and the sound (section 8);</li>
+  <li><b>ABOUT</b>: the version, the credits and the technical details.</li>
+</ul>
+<table class="keys">
+  <tr><th>Keyboard</th><th>Pad</th><th></th></tr>
+  <tr><td><kbd>CTRL</kbd>+<kbd>←</kbd> <kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> <kbd>Tab</kbd></td><td>LB, RB</td><td>the previous or next section</td></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>d-pad up, down</td><td>move</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd>, <kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>d-pad left, right</td><td>in a list, a page; on a row shown &lt; value &gt;, change it</td></tr>
+  <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td></td><td>the first, the last</td></tr>
+  <tr><td><kbd>ENTER</kbd></td><td>A, Start</td><td>open a folder, or start a game</td></tr>
+  <tr><td><kbd>ESC</kbd>, <kbd>Backspace</kbd></td><td>B</td><td>up a folder</td></tr>
+</table>
+<p>The line at the foot of the screen shows the keys each section uses. Where there is no folder to go up to,
+<kbd>ESC</kbd> asks "ESC again: exit to the launcher".</p>
+
+<h2 id="play"><span class="n">4.</span> GAMES: play a game</h2>
+<p>Put your games in the <code>MD</code> folder at the card's top level, where GAMES opens: from a computer, or through the
+file server (<a href="https://retrometalproject.github.io/launcher/en.html#network">RetroMetal guide, 5.2</a>). Folders inside
+it work too. Put the cursor on a game and press <kbd>ENTER</kbd>.</p>
+<figure><img src="images/games.png" alt="GAMES" width="1280" height="720">
+<figcaption>GAMES: the games in a folder, and the console each one runs on.</figcaption></figure>
+<ul>
+  <li><b>The console is chosen for you.</b> The cartridge says which countries it is for; MetalDrive takes the first of USA,
+  Japan and Europe. USA and JPN run at 60 Hz, EUR at 50 Hz.</li>
+  <li><b>In a folder with more than 256 entries</b> the console isn't shown, so that the list opens at once.</li>
+  <li><b>What it doesn't run</b>: Mega-CD and 32X games, and Virtua Racing, whose cartridge has a chip of its own. MetalDrive
+  says so for 32X games and Virtua Racing.</li>
+</ul>
+<figure><img src="images/game.png" alt="A game running" width="1280" height="720">
+<figcaption>A game started from GAMES: L'Abbaye des Morts.</figcaption></figure>
+<p>To leave a game: <kbd>F12</kbd> or <kbd>ESC</kbd> (a pad's Home) for the menu, then EXIT TO MENU (section 7).</p>
+
+<h2 id="saving"><span class="n">5.</span> Saving: the game's own and states</h2>
+<h3>5.1 The game's own saves</h3>
+<p>Many cartridges keep your progress or your scores. MetalDrive keeps them in a file beside the game,
+<code>name.sav</code>.</p>
+<ul>
+  <li><b>Open the menu before you switch the Pi off</b> (<kbd>F12</kbd>, or a pad's Home): that writes the save to the card.
+  It is also written every minute, and when you leave the game.</li>
+</ul>
+<h3>5.2 States</h3>
+<p>A state is the whole console, saved at any moment of the game. There are 35 slots, 1 to 9 and A to Z: on SAVE STATE in
+the menu, <kbd>←</kbd> <kbd>→</kbd> choose the slot and <kbd>ENTER</kbd> saves. The row says SAVED when the slot holds one.
+LOAD STATE, in the same slot, brings it back. GAMES shows how many states a game has (1 SAVE).</p>
+<p>A state is a file beside the game: <code>name.ds1</code>, <code>name.ds2</code> and so on. A new version of MetalDrive may
+not load the states of an older one: for what you want to keep, use the game's own save.</p>
+
+<h2 id="controls"><span class="n">6.</span> Controls</h2>
+<h3>6.1 Keyboard and pad</h3>
+<p>The keyboard is player 1's, together with the first pad.</p>
+<table class="keys">
+  <tr><th>Mega Drive</th><th>Keyboard</th><th>Pad</th></tr>
+  <tr><td>D-pad</td><td>the arrows</td><td>d-pad or left stick</td></tr>
+  <tr><td>A, B, C</td><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd></td><td>X, A, B (an Xbox pad's: left, bottom, right)</td></tr>
+  <tr><td>X, Y, Z</td><td><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>LB, Y (the top one), RB</td></tr>
+  <tr><td>START</td><td><kbd>ENTER</kbd></td><td>Start</td></tr>
+  <tr><td>MODE</td><td><kbd>Tab</kbd></td><td>Select</td></tr>
+  <tr><td>MetalDrive's menu (section 7)</td><td><kbd>F12</kbd>, <kbd>ESC</kbd></td><td>Home</td></tr>
+  <tr><td>Back to the launcher</td><td><kbd>ESC</kbd> held 2 seconds</td><td>Select + Start, held</td></tr>
+  <tr><td>The OSD, on or off (section 7)</td><td><kbd>F11</kbd></td><td></td></tr>
+</table>
+<h3>6.2 Players</h3>
+<ul>
+  <li>INPUT shows which pad is which player, and changes it
+  (<a href="https://retrometalproject.github.io/launcher/en.html#input">RetroMetal guide, 9</a>). Any pad's buttons can be
+  changed there too (<a href="https://retrometalproject.github.io/launcher/en.html#input">9.1</a>).</li>
+  <li><b>Three and four players</b>: in Codemasters' games whose cartridge had two more pad sockets (the J-Cart), such as
+  Micro Machines 2. The adapters for four pads that other games use are not supported.</li>
+</ul>
+
+<h2 id="menu"><span class="n">7.</span> The menu during a game</h2>
+<p><kbd>F12</kbd> or <kbd>ESC</kbd> (a pad's Home) opens MetalDrive's menu over the paused game; again, or CONTINUE, closes
+it. <kbd>↑</kbd> <kbd>↓</kbd> choose a row, <kbd>←</kbd> <kbd>→</kbd> change it, <kbd>ENTER</kbd> does it.</p>
+<figure><img src="images/menu.png" alt="The menu during a game" width="1280" height="720">
+<figcaption>The menu over a game.</figcaption></figure>
+<table class="keys">
+  <tr><th>Row</th><th></th></tr>
+  <tr><td>CONTINUE</td><td>back to the game</td></tr>
+  <tr><td>SAVE STATE, LOAD STATE</td><td>states, by slot (5.2)</td></tr>
+  <tr><td>TIMING</td><td>MACHINE (the default): the console's true speed and sound; where the display runs at another rate, the
+  movement may judder. VIDEO: smooth movement, at the display's speed: a 50 Hz game runs faster on a 60 Hz display, and its
+  sound higher.</td></tr>
+  <tr><td>VIDEO MODE</td><td>the video mode, as in SETTINGS
+  (<a href="https://retrometalproject.github.io/launcher/en.html#settings">RetroMetal guide, 10.1</a>)</td></tr>
+  <tr><td>OSD</td><td>figures at the top right, on or off: the speed, the load, the Pi's temperature</td></tr>
+  <tr><td>RESET</td><td>the console's reset button: <kbd>ENTER</kbd>, then <kbd>ENTER</kbd> again</td></tr>
+  <tr><td>CONTROLS</td><td>the keys and the pads on the screen, in three pages (<kbd>←</kbd> <kbd>→</kbd>)</td></tr>
+  <tr><td>EXIT TO MENU</td><td>back to the outer screen: <kbd>ENTER</kbd>, then <kbd>ENTER</kbd> again</td></tr>
+  <tr><td>EXIT TO LAUNCHER</td><td>back to the launcher: <kbd>ENTER</kbd>, then <kbd>ENTER</kbd> again</td></tr>
+</table>
+
+<h2 id="settings"><span class="n">8.</span> SETTINGS and ABOUT</h2>
+<p>MetalDrive's SETTINGS has the launcher's video rows, VIDEO OUTPUT and VIDEO MODE
+(<a href="https://retrometalproject.github.io/launcher/en.html#settings">RetroMetal guide, 10</a>), and these of its
+own:</p>
+<table class="keys">
+  <tr><th>Row</th><th></th></tr>
+  <tr><td>TIMING</td><td>as in the menu (section 7)</td></tr>
+  <tr><td>AUDIO OUTPUT</td><td>on HDMI, the sound by HDMI or by the 3.5 mm JACK (a Pi 3 or a Pi 4 Model B). A display
+  without sound, such as a DVI monitor, gets it on the jack. On composite the sound is always the jack's.</td></tr>
+  <tr><td>AUDIO GAIN</td><td>the volume: 1X, 2X, 4X or 8X, kept for HDMI and for the jack apart. Above the default,
+  "warning: audio may clip": the loudest sounds may distort.</td></tr>
+  <tr><td>AUDIO CHANNELS</td><td>STEREO, or MONO: both sides mixed, for a TV with one speaker</td></tr>
+  <tr><td>LINK</td><td>for development; off on your card</td></tr>
+  <tr><td>RESTART</td><td>restarts the Pi, back into MetalDrive: <kbd>ENTER</kbd>, then <kbd>ENTER</kbd> again</td></tr>
+  <tr><td>EXIT</td><td>back to the launcher: <kbd>ENTER</kbd>, then <kbd>ENTER</kbd> again</td></tr>
+  <tr><td>HIDDEN</td><td>the names kept out of the lists: the Pi's own files, and those listed in an
+  <code>ignore.txt</code> at the card's top level (a name, or a path with <code>/</code>, one a line; <code>*</code>
+  stands for any characters)</td></tr>
+</table>
+<p><kbd>←</kbd> <kbd>→</kbd> change a row shown as &lt; value &gt;.</p>
+
+<h3>8.1 ABOUT</h3>
+<p>ABOUT shows MetalDrive's version and build, its licence and its credits. <kbd>ENTER</kbd> shows the technical page, and
+<kbd>ENTER</kbd> again goes back: the board, its processor, the memory, the card, the video, the sound, the network and
+the USB devices.</p>
+<figure><img src="images/about.png" alt="ABOUT" width="1280" height="720"></figure>
+<p>MetalDrive is updated from the launcher's CATALOG
+(<a href="https://retrometalproject.github.io/launcher/en.html#catalog">RetroMetal guide, 6</a>). Updating or deleting
+it leaves the <code>MD</code> folder as it is: your games and saves stay.</p>
+
+<h2 id="trouble"><span class="n">9.</span> Troubleshooting</h2>
+<p>For the picture, the network and the pads, see the
+<a href="https://retrometalproject.github.io/launcher/en.html#trouble">RetroMetal guide's troubleshooting</a>.</p>
+<table class="keys">
+  <tr><th>What happens</th><th>What to do</th></tr>
+  <tr><td>"No games here."</td><td>The folder has no games: copy yours into it, unzipped, or go to another folder
+  (section 4).</td></tr>
+  <tr><td>"Virtua Racing isn't supported", "32X games aren't supported"</td><td>MetalDrive can't run them (section 4).</td></tr>
+  <tr><td>A state doesn't load</td><td>It may be from another version of MetalDrive (5.2).</td></tr>
+  <tr><td>A save is lost after switching off</td><td>Open the menu before you switch the Pi off (5.1).</td></tr>
+  <tr><td>A pad does nothing in a game</td><td>INPUT: which player is it? Players 3 and 4 only play in some games
+  (6.2).</td></tr>
+  <tr><td>The movement judders in a European game</td><td>It runs at 50 Hz: choose a 50 Hz VIDEO MODE, such as HDMI 720p50, or
+  TIMING VIDEO (section 7).</td></tr>
+  <tr><td>Two players in Sonic 2 look coarse</td><td>That screen uses a special mode with twice the lines; MetalDrive shows
+  half of them.</td></tr>
+  <tr><td>A problem with the emulation</td><td>Tell us at
+  <a href="https://github.com/RetroMetalProject/metaldrive/issues">MetalDrive's page</a>, not clownmdemu's author: this is not
+  the official clownmdemu.</td></tr>
+  <tr><td>The sound is too quiet, or distorts</td><td>SETTINGS, AUDIO GAIN: higher or lower (section 8).</td></tr>
+  <tr><td>No sound from the HDMI display</td><td>On a Pi 3 or 4, SETTINGS, AUDIO OUTPUT: HDMI. A display without sound,
+  such as a DVI monitor, has it on the Pi's jack (section 8).</td></tr>
+</table>
+
+<h2 id="credits"><span class="n">10.</span> Credits and licences</h2>
+<p>MetalDrive © 2026 David Programa. It is free software under the GNU General Public License, version 3 or any later
+version; its source code is at
+<a href="https://github.com/RetroMetalProject/metaldrive">github.com/RetroMetalProject/metaldrive</a>. clownmdemu,
+inside it, is under the GNU Affero General Public License, version 3 or any later version.</p>
+<p><b>MetalDrive is not the official clownmdemu.</b> It uses the core of
+<a href="https://github.com/Clownacy/clownmdemu-core">clownmdemu</a>, modified; its author gives it no support.</p>
+<p>The emulation: <a href="https://github.com/Clownacy/clownmdemu-core">clownmdemu</a>, by Clownacy, the Mega Drive emulator at
+its heart, with its own 68000 and Z80; <a href="https://www.retrodev.com/blastem/">BlastEm</a>, by Michael Pavone: its table of
+the cartridges with an EEPROM.</p>
+<p>The platform: <a href="https://github.com/rsta2/circle">Circle</a>, by Rene Stange, the bare-metal C++ environment
+for the Raspberry Pi it is built on, with ChaN's FatFs, the Pi 4's start code (Raspberry Pi Ltd and Stephen Warren) and
+the Wi-Fi driver ported from Plan 9; <a href="https://github.com/smuehlst/circle-stdlib">circle-stdlib</a>, by Stephan
+Mühlstrasser, with <a href="https://github.com/smuehlst/circle-newlib">newlib for Circle</a>: the C and C++ standard
+libraries; <a href="https://github.com/rsta2/hostap">hostap</a>, Circle's fork of Jouni Malinen's hostapd /
+wpa_supplicant: Wi-Fi; <a href="https://terminus-font.sourceforge.net">Terminus</a>, by Dimitar Zhekov, as Debian's
+console-setup ships it: the fonts on screen and on the file server's page;
+<a href="https://github.com/nayuki/QR-Code-generator">QR Code generator</a>, by Project Nayuki: the file server's QR
+code; the <a href="https://github.com/raspberrypi/firmware">Raspberry Pi firmware</a> and its device trees (built from
+<a href="https://github.com/raspberrypi/linux">Raspberry Pi's Linux</a>), by Raspberry Pi Ltd, which the release's zip
+carries.</p>
+<p>Raspberry Pi is a trademark of Raspberry Pi Ltd. Mega Drive is a trademark of Sega; MetalDrive is not affiliated
+with Sega.</p>
+
+<footer>MetalDrive 0.5.0 beta · © 2026 David Programa · <a href="https://retrometalproject.github.io/launcher/en.html">RetroMetal guide</a></footer>
+</main>
+</body>
+</html>
