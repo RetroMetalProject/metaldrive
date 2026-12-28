@@ -1,10 +1,11 @@
-MetalDrive 0.5.0.1 beta, build 114cdf23: our changes to code that is other people's (GPLv3 section 5(a))
+MetalDrive 0.5.0.2 beta, build ea2da642: our changes to code that is other people's (GPLv3 section 5(a))
 
 apps/metaldrive/third_party/clownmdemu/
   Clownacy's clownmdemu-core (f6af78d) and mixer.h of clownmdemu-frontend-common (4309aea), copied on 2026-12-27 and
   changed that day, each change marked raspmetal: the cartridges' EEPROM and J-Cart on the 68000's bus, from
   apps/metaldrive/machine/drive_cart.c (source/bus-main-m68k.c, source/clownmdemu.h); a game with an EEPROM has no static
-  RAM (source/clownmdemu.c); the Mega-CD's boot ROM left out (source/bus-main-m68k.c); Virtua Racing's chip on the bus and run
+  RAM (source/clownmdemu.c); on 2026-12-28, the cartridges of 8 MB without banks and
+  their flash chip, from apps/metaldrive/machine/drive_flash.c (source/bus-main-m68k.c, source/clownmdemu.h); the Mega-CD's boot ROM left out (source/bus-main-m68k.c); Virtua Racing's chip on the bus and run
   each line (source/bus-main-m68k.c, source/clownmdemu.c, source/clownmdemu.h) and its copies to video memory
   (source/vdp.c); the planes and the sprites drawn eight pixels at once (source/vdp.c).
 

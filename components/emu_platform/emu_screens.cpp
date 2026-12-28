@@ -195,6 +195,65 @@ static int DrawFiltered (const TRMSurface &S, const TEmuGame &G, bool bBars, int
 	return nOutW;
 }
 
+// RaspMetal: composite's picture of any size, as DrawFiltered's, but the rows mixed first, at the source's
+// width, and the result widened once: 480 rows on 240 lines cost half as much (the 3B+: DrawFiltered 5.6 ms in Tekken 3)
+static int DrawTVFull (const TRMSurface &S, const TEmuGame &G, bool bBars, int nOutW, int nOutH, int nEach)
+{
+	const int nRows = G.nHeight, w0 = G.nWidth, x0 = ((S.nWidth - nOutW) / 2) & ~3;
+	if (bBars)
+	{
+		RMFill (S, 0, 0, x0, S.nHeight, Black);
+		RMFill (S, x0 + nOutW, 0, S.nWidth - x0 - nOutW, S.nHeight, Black);
+	}
+	static uint16_t s_Map[720];
+	static uint8_t s_Share[720];
+	static int s_nMapSrc = 0, s_nMapW = 0;
+	if (s_nMapSrc != w0 || s_nMapW != nOutW)
+	{
+		for (int x = 0; x < nOutW; x++)
+		{
+			const unsigned a = (unsigned) x * w0, b = a + w0, i = a / nOutW, edge = (i + 1) * nOutW;
+			s_Map[x] = (uint16_t) i;
+			s_Share[x] = b > edge ? (uint8_t) ((b - edge) * 256 / w0) : 0;
+		}
+		s_nMapSrc = w0;
+		s_nMapW = nOutW;
+	}
+	alignas (16) static uint32_t s_Mixed[1024], s_Out[720];
+	for (int y = 0; y < nOutH; y++)
+	{
+		const unsigned a = (unsigned) y * nRows, b = a + nRows, i = a / nOutH, edge = (i + 1) * nOutH;
+		const uint32_t *pRow = (const uint32_t *) (G.pPixels + (intptr_t) i * G.nPitch);
+		const unsigned w = b > edge && (int) i + 1 < nRows ? (b - edge) * 256 / nRows : 0;
+		if (w != 0)
+		{
+			BlendRows (s_Mixed, pRow, (const uint32_t *) (G.pPixels + (intptr_t) (i + 1) * G.nPitch), w0, w);
+			pRow = s_Mixed;
+		}
+		if (w0 == nOutW)
+		{
+			for (int x = 0; x < nOutW; x++) s_Out[x] = pRow[x] | 0xFF000000U;
+		}
+		else if (w0 * 2 == nOutW)
+		{
+			for (int x = 0; x < w0; x++) s_Out[2 * x] = s_Out[2 * x + 1] = pRow[x] | 0xFF000000U;
+		}
+		else
+		{
+			for (int x = 0; x < nOutW; x++)
+			{
+				const unsigned j = s_Map[x], v = s_Share[x];
+				s_Out[x] = v == 0 ? pRow[j] | 0xFF000000U : Blend (pRow[j], pRow[j + 1], v);
+			}
+		}
+		for (int r = 0; r < nEach; r++)
+		{
+			PutRowOut (S.pPixels + (intptr_t) (y * nEach + r) * S.nPitch + x0, s_Out, nOutW);
+		}
+	}
+	return nOutW;
+}
+
 // NATIVE the TV's width, 640 samples, or a machine's pixel shape at 2.5 samples for an 8:7 pixel (35 / 16 for a square
 // one); SHARP 2 samples a pixel; 2X NATIVE's width twice over
 int EmuTVWidth (const TEmuGame &G, TEmuScale Scale)
@@ -231,6 +290,24 @@ int EmuDrawGame (const TRMSurface &S, const TEmuGame &G, TEmuScale Scale, bool b
 		const int nNum = G.nShapeNum > 0 ? G.nShapeNum : 1, nDen = G.nShapeDen > 0 ? G.nShapeDen : 1;
 		const int nOutW = (2 * GameWidth (G) * nLines * 35 * nNum + 16 * nRows * nDen) / (32 * nRows * nDen);
 		return DrawFiltered (S, G, bBars, nOutW, nLines, 2);
+	}
+	if (Scale == EmuScaleFull43)		// RaspMetal
+	{
+		return DrawFiltered (S, G, bBars, S.nHeight * 4 / 3, S.nHeight, 1);
+	}
+	if (Scale == EmuScaleTVFull || Scale == EmuScaleTVFullI)
+	{
+		const int nEach = Scale == EmuScaleTVFullI && G.nHeight > 288 ? 1 : 2, nLines = S.nHeight / nEach;
+		int nOutH = nEach == 2 && G.nHeight > 288 ? G.nHeight / 2 : G.nHeight;
+		nOutH = nOutH > nLines ? nLines : nOutH;
+		const int y0 = (nLines - nOutH) / 2 * nEach;
+		if (bBars && y0 > 0)
+		{
+			RMFill (S, 0, 0, S.nWidth, y0, Black);
+			RMFill (S, 0, y0 + nOutH * nEach, S.nWidth, S.nHeight - y0 - nOutH * nEach, Black);
+		}
+		const TRMSurface Part = {S.pPixels + (intptr_t) y0 * S.nPitch, S.nWidth, nOutH * nEach, S.nPitch};
+		return DrawTVFull (Part, G, bBars, 640, nOutH, nEach);
 	}
 	int nRep = Scale == EmuScaleTV2 ? 4 : bTV ? 2 : b1080 ? 4 : 3;	// RaspMetal: 2X two TV lines a row
 	if (Scale == EmuScaleInteger)		// RaspMetal: every row, whole pixels

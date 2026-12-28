@@ -210,6 +210,15 @@ typedef struct {
     bool f11_osd;
     // RaspMetal (METALDRIVE): why the last load failed, for the picker's message, or NULL ("Not a game for this machine")
     const char *(*load_error)(void);
+    // RaspMetal (METALSTATION): a picture of any size that changes as the game runs (rgb32): this frame's, up to
+    // picture_max_w x picture_max_h, the framebuffer's rows of `pitch` bytes. Always the TV's 4:3: on HDMI the HVS scales it
+    // (the CPU if it can't), on composite the CPU, 640 samples across. NULL: screen_width and screen_height
+    void (*picture_size)(int *w, int *h);
+    int picture_max_w, picture_max_h;
+    // RaspMetal (METALSTATION): a game of several discs: how many and which is in (from 0); insert puts another in, the game
+    // told as a console's lid tells it; false: it couldn't. The menu's DISC row (left and right choose, Enter inserts) while there is more than one
+    int (*discs)(int *current);
+    bool (*insert_disc)(int disc);
 } emu_machine_t;
 
 enum { EMU_CAP_STATES = 1, EMU_CAP_RESET_KINDS = 2, EMU_CAP_NMI = 4, EMU_CAP_DRIVE = 8 };
@@ -258,6 +267,9 @@ int emu_display_hz(void);
 // machine runs in one refresh at its own rate on a 50 Hz display): the machine may leave its picture undrawn (all else
 // as usual: the frame's sound and state)
 bool emu_frame_shown(void);
+// RaspMetal (METALSTATION): what drawing the picture took lately, in microseconds: time a machine working ahead in the
+// frame's end must leave
+unsigned emu_draw_us(void);
 
 // RaspMetal: a player's pad (0 the first) with its analog controls, through its map (REMAP): the sticks
 // -128 to 127 (right and down positive), the triggers 0 to 255, the buttons by their place (A south, B east, X west,
@@ -268,6 +280,7 @@ enum { EMU_ANALOG_A = 1, EMU_ANALOG_B = 2, EMU_ANALOG_X = 4, EMU_ANALOG_Y = 8, E
 typedef struct { int8_t lx, ly, rx, ry; uint8_t lt, rt; uint32_t buttons; } emu_analog_t;
 bool emu_pad_analog(int player, emu_analog_t *pad);
 bool emu_pad_rumble(int player, unsigned ms);   // false: no pad, or one that doesn't rumble (rminput's Rumble)
+bool emu_pad_rumble_weak(int player, unsigned ms);      // the same with the weak motor (METALSTATION)
 
 /* ---------------------------------------------------------------- the Pi's entry point */
 

@@ -955,6 +955,7 @@ static struct
 	boolean bArea;			// AREA's two kernels (across at 4060, down at 4072), else the nearest one at 4072
 	u32 KernelH[11], KernelV[11];	// as written into the list memory
 	u32 nSrc, nXY, nSize, nH, nV;
+	u32 nPlaneSrc, nSrcWas, nHWas, nVWas;	// the firmware's own source size; the words before the last ResizeHVSScale
 	u32 nPtr0;			// page 0's bus address (the plane's word 5, PTR0)
 	unsigned nPageBytes, nPage;
 	unsigned Lists[4], nLists;
@@ -985,13 +986,9 @@ static u32 HSScale (unsigned nSrc, unsigned nDst)	// the scale word: src / dst r
 	return 0x40000000U | ((nScale & 0x1FFFF) << 8) | (u32) (-32 & 0x7F);
 }
 
-void CRMVideo::SetHVSScale (unsigned nSrcWidth, unsigned nSrcHeight, unsigned nX, unsigned nY, unsigned nDstWidth,
-			     unsigned nDstHeight, const void *pPage0, unsigned nPageBytes, boolean bArea)
+static void HSWords (unsigned nSrcWidth, unsigned nSrcHeight, unsigned nX, unsigned nY, unsigned nDstWidth, unsigned nDstHeight,
+		     boolean bArea)		// the plane's words and its kernels, not written yet
 {
-	s_HS.bOn = FALSE;
-	s_HS.nPtr0 = BUS_ADDRESS ((u32) (uintptr) pPage0);	// as the firmware writes it (its uncached alias)
-	s_HS.nPageBytes = nPageBytes;
-	s_HS.nPage = 0;
 	s_HS.nSrc = (nSrcHeight << 16) | nSrcWidth;
 #if RASPPI == 3
 	s_HS.nXY = 0xFF000000U | (nY << 12) | nX;	// opaque, as the firmware writes it
@@ -1023,10 +1020,42 @@ void CRMVideo::SetHVSScale (unsigned nSrcWidth, unsigned nSrcHeight, unsigned nX
 		s_HS.nH = HSScale (nSrcWidth, nDstWidth);
 		s_HS.nV = HSScale (nSrcHeight, nDstHeight);
 	}
+}
+
+void CRMVideo::SetHVSScale (unsigned nSrcWidth, unsigned nSrcHeight, unsigned nX, unsigned nY, unsigned nDstWidth,
+			     unsigned nDstHeight, const void *pPage0, unsigned nPageBytes, boolean bArea)
+{
+	s_HS.bOn = FALSE;
+	s_HS.nPtr0 = BUS_ADDRESS ((u32) (uintptr) pPage0);	// as the firmware writes it (its uncached alias)
+	s_HS.nPageBytes = nPageBytes;
+	s_HS.nPage = 0;
+	s_HS.nPlaneSrc = (nSrcHeight << 16) | nSrcWidth;
+	HSWords (nSrcWidth, nSrcHeight, nX, nY, nDstWidth, nDstHeight, bArea);
+	s_HS.nSrcWas = s_HS.nSrc;
+	s_HS.nHWas = s_HS.nH;
+	s_HS.nVWas = s_HS.nV;
 	s_HS.nLists = 0;
 	s_HS.bSeen = FALSE;
 	HSKernels (TRUE);
 	s_HS.bOn = TRUE;
+}
+
+void CRMVideo::ResizeHVSScale (unsigned nSrcWidth, unsigned nSrcHeight, unsigned nX, unsigned nY, unsigned nDstWidth,
+				unsigned nDstHeight)
+{
+	if (!s_HS.bOn)
+	{
+		return;
+	}
+	s_HS.nSrcWas = s_HS.nSrc;
+	s_HS.nHWas = s_HS.nH;
+	s_HS.nVWas = s_HS.nV;
+	HSWords (nSrcWidth, nSrcHeight, nX, nY, nDstWidth, nDstHeight, s_HS.bArea);
+}
+
+static boolean HSSource (u32 nSize)		// our plane by its source size: the firmware's, ours, ours before a resize
+{
+	return nSize == s_HS.nPlaneSrc || nSize == s_HS.nSrc || nSize == s_HS.nSrcWas;
 }
 
 void CRMVideo::FlipHVSScale (unsigned nPage)
@@ -1076,9 +1105,9 @@ void CRMVideo::FixHVSScale (void)
 				break;
 			}
 			const u32 nKernel = HSWord (p + HS_KERNEL);
-			if (   nWords == HS_WORDS && (HSWord (p + HS_POS2) & 0x0FFF0FFF) == s_HS.nSrc
-			    && ((HSWord (p + HS_HPPF) & 0x40000000U) || HSWord (p + HS_HPPF) == s_HS.nH)	// the firmware's (AGC) or ours
-			    && ((HSWord (p + HS_VPPF) & 0x40000000U) || HSWord (p + HS_VPPF) == s_HS.nV)
+			if (   nWords == HS_WORDS && HSSource (HSWord (p + HS_POS2) & 0x0FFF0FFF)
+			    && ((HSWord (p + HS_HPPF) & 0x40000000U) || HSWord (p + HS_HPPF) == s_HS.nH || HSWord (p + HS_HPPF) == s_HS.nHWas)	// the firmware's (AGC) or ours
+			    && ((HSWord (p + HS_VPPF) & 0x40000000U) || HSWord (p + HS_VPPF) == s_HS.nV || HSWord (p + HS_VPPF) == s_HS.nVWas)
 			    && (   nKernel == HVS_FIRMWARE_KERNEL || nKernel == nOurs
 				|| nKernel == (0x80000000U | HVS_AREA_H_AT)))	// INTEGER's or AREA's before
 			{
@@ -1089,6 +1118,10 @@ void CRMVideo::FixHVSScale (void)
 				if (HSWord (p + HS_PTR0) != nPtr)	write32 (a + 4 * HS_PTR0, nPtr);
 				if (HSWord (p + 1) != s_HS.nXY)		write32 (a + 4 * 1, s_HS.nXY);
 				if (HSWord (p + HS_POS1) != s_HS.nSize)	write32 (a + 4 * HS_POS1, s_HS.nSize);
+				if ((HSWord (p + HS_POS2) & 0x0FFF0FFF) != s_HS.nSrc)	// a resized picture
+				{
+					write32 (a + 4 * HS_POS2, (HSWord (p + HS_POS2) & ~0x0FFF0FFFU) | s_HS.nSrc);
+				}
 				if (HSWord (p + HS_HPPF) != s_HS.nH)	write32 (a + 4 * HS_HPPF, s_HS.nH);
 				if (HSWord (p + HS_VPPF) != s_HS.nV)	write32 (a + 4 * HS_VPPF, s_HS.nV);
 				if (nKernel != nOursH)			write32 (a + 4 * HS_KERNEL, nOursH);	// across

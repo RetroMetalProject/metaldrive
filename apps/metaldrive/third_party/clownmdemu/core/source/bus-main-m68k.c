@@ -433,6 +433,13 @@ cc_u16f M68kReadCallbackWithCycleWithDMA(const void* const user_data, const cc_u
 		case 0x400000 / 0x200000:
 		case 0x600000 / 0x200000:
 			/* Cartridge, Mega CD. */
+			if (drive_flat && (drive_flash_on || (address & 0x400000) != 0)) /* raspmetal: 8 MB without banks, the flash chip */
+			{
+				value = address_word < clownmdemu->cartridge_buffer_length ? clownmdemu->cartridge_buffer[address_word] : 0xFFFF;
+				if (drive_flash_on)
+					value = drive_flash_read(address, value);
+				break;
+			}
 			if (((address & 0x400000) != 0) != clownmdemu->state.cartridge_inserted)
 			{
 				if (svp_on) /* raspmetal: Virtua Racing's chip */
@@ -922,6 +929,12 @@ void M68kWriteCallbackWithCycle(const void* const user_data, const cc_u32f addre
 		case 0x400000 / 0x200000:
 		case 0x600000 / 0x200000:
 			/* Cartridge, Mega CD. */
+			if (drive_flat && (drive_flash_on || (address & 0x400000) != 0)) /* raspmetal: 8 MB without banks, the flash chip */
+			{
+				if (drive_flash_on && do_low_byte) /* its write line is the low byte's */
+					drive_flash_write(address, value);
+				break;
+			}
 			if (((address & 0x400000) != 0) != clownmdemu->state.cartridge_inserted)
 			{
 				if (svp_on) /* raspmetal: Virtua Racing's chip */
@@ -1329,7 +1342,10 @@ void M68kWriteCallbackWithCycle(const void* const user_data, const cc_u32f addre
 					{
 						/* Cartridge bankswitching */
 						if (do_low_byte)
+						{
 							clownmdemu->state.cartridge_bankswitch[(address - 0xA130F0) / 2] = low_byte; /* We deliberately make index 0 inaccessible, as bank 0 is always set to 0 on real hardware. */
+							drive_flash_banked(clownmdemu->state.cartridge_bankswitch); /* raspmetal */
+						}
 					}
 					else
 					{

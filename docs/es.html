@@ -20,7 +20,7 @@
 
 <main id="top">
 <h1 class="title">METALDRIVE</h1>
-<p class="lead">La Mega Drive de Sega para la Raspberry Pi · versión 0.5.0.1 beta</p>
+<p class="lead">La Mega Drive de Sega para la Raspberry Pi · versión 0.5.0.2 beta</p>
 
 <nav class="toc">
 <ol>
@@ -103,6 +103,10 @@ También puedes hacer carpetas dentro. Pon el cursor sobre un juego y pulsa <kbd
   y Europa. USA y JPN van a 60 Hz, EUR a 50 Hz.</li>
   <li><b>En una carpeta con más de 256 entradas</b> no se muestra la consola, para que la lista se abra al momento.</li>
   <li><b>Lo que no funciona</b>: los juegos de Mega-CD y de 32X. Con los de 32X, MetalDrive avisa.</li>
+  <li><b>Los cartuchos de hasta 8 MB</b> funcionan, también los de juegos nuevos.</li>
+  <li><b>Unos pocos juegos nuevos comprueban un código</b> guardado en el chip de las partidas de su propio cartucho. MetalDrive dice
+  entonces «Protected version: its cartridge's .otp file is missing»: el código, leído de tu cartucho, va en un archivo junto al juego
+  y con su mismo nombre, <code>nombre.otp</code>. MetalDrive no trae ninguno.</li>
   <li><b>Virtua Racing</b>, cuyo cartucho lleva un chip propio para el 3D, sí funciona, a la velocidad de la consola.</li>
 </ul>
 <figure><img src="images/game.png" alt="Un juego en marcha" width="1280" height="720">
@@ -209,6 +213,7 @@ borrarlo deja la carpeta <code>MD</code> como está: tus juegos y tus partidas s
   <tr><td>«No games here.»</td><td>La carpeta no tiene juegos: copia en ella los tuyos, sin comprimir, o ve a otra carpeta
   (sección 4).</td></tr>
   <tr><td>«32X games aren't supported»</td><td>MetalDrive no puede con ellos (sección 4).</td></tr>
+  <tr><td>«Protected version: ...»</td><td>El juego necesita un código de su propio cartucho (sección 4).</td></tr>
   <tr><td>Un estado no se carga</td><td>Puede ser de otra versión de MetalDrive (5.2).</td></tr>
   <tr><td>Una partida se pierde al apagar</td><td>Abre el menú antes de apagar la Pi (5.1).</td></tr>
   <tr><td>Un mando no hace nada en un juego</td><td>INPUT: ¿qué jugador es? Los jugadores 3 y 4 solo juegan en algunos juegos
@@ -250,7 +255,7 @@ Pi</a>), de Raspberry Pi Ltd, que lleva el zip de la versión.</p>
 <p>Raspberry Pi es una marca de Raspberry Pi Ltd. Mega Drive es una marca de Sega; MetalDrive no está
 afiliado a Sega.</p>
 
-<footer>MetalDrive 0.5.0.1 beta · © 2026 David Programa · <a href="https://retrometalproject.github.io/launcher/es.html">Guía de RetroMetal</a></footer>
+<footer>MetalDrive 0.5.0.2 beta · © 2026 David Programa · <a href="https://retrometalproject.github.io/launcher/es.html">Guía de RetroMetal</a></footer>
 </main>
 </body>
 </html>

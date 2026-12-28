@@ -5,15 +5,15 @@
 # version: the catalog's; build: its ID, as ABOUT shows it; tag: the release's, which the workflow checks
 # channel: the catalog's (the third number even, stable; odd, test)
 id metaldrive
-version 0.5.0.1-beta
-build 114cdf23
-tag v0.5.0.1-beta
+version 0.5.0.2-beta
+build ea2da642
+tag v0.5.0.2-beta
 channel stable
 licence GPL-3.0-or-later
 source https://github.com/RetroMetalProject/metaldrive
 firmware 0641c5bf25d185d5bf25d8dcafd1da6dc8fdbf68
 
-zip metaldrive-0.5.0.1-beta.zip pi3,pi4,pi5
+zip metaldrive-0.5.0.2-beta.zip pi3,pi4,pi5
 keep cmdline.txt
 keep video.txt
 file APPS/metaldrive/COPYING card/COPYING 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
@@ -32,8 +32,8 @@ file APPS/metaldrive/bcm2712-rpi-cm5l-cm5io.dtb firmware/bcm2712-rpi-cm5l-cm5io.
 file APPS/metaldrive/bcm2712d0-rpi-5-b.dtb firmware/bcm2712d0-rpi-5-b.dtb 9003c3b6243a0fa0b19b30ac6cae7e9f5fe8dc93d9342064a2623f4916040abd
 file APPS/metaldrive/cmdline.txt card/cmdline.txt 9c9ebb8f71f637ac4d62af340dd23cf85e5e45d863c010e426b62f5c5d6af0e2
 file APPS/metaldrive/info.txt card/info.txt e7b36e5a742d7121be7e7591694c031b5107cfc4496eb6ee2bd6a265ed5094c3
-file APPS/metaldrive/kernel8-rpi4.img out/kernel8-rpi4.img d1e927d1a7fa151d326764fd0acf4c6772778d0743a421377c4560ddeb2f3101
-file APPS/metaldrive/kernel8.img out/kernel8.img e003726af3cd1abf028f593b24fde1424568e565be0e12fabe572c44c49e7577
-file APPS/metaldrive/kernel_2712.img out/kernel_2712.img ad52cb528a1e12311c42ec95e5b4e374e0465430b3f39cec4ea36b5c620e075a
+file APPS/metaldrive/kernel8-rpi4.img out/kernel8-rpi4.img a68c29c548b788464fc4686c3dfbb020c0477177db99557adba91644b9942f6c
+file APPS/metaldrive/kernel8.img out/kernel8.img d14e3f3f9e8818d594fc817ec31458e86b7f67481ee1b1904e7a0f01bb07f48e
+file APPS/metaldrive/kernel_2712.img out/kernel_2712.img 957d06ce637364dcbfd169b7bbc8f5713d4b091cad1c498d89087b941c6659bd
 file APPS/metaldrive/overlays/bcm2712d0.dtbo firmware/overlays/bcm2712d0.dtbo b73210c9256ff4b4963365f9acc49c0f7449f17eeddf21355e23dd011da899ec
 file APPS/metaldrive/video.txt card/video.txt 751d79d4d385063f7dc49a0a1cf13366c762ba34f19963e55b63ccb31a7d267e

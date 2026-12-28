@@ -3,14 +3,15 @@
 #
 # metaldrive (METALDRIVE, the Mega Drive): build with `tools/rpi build metaldrive`. A
 # standard-library kernel on components/emu_platform: clownmdemu's core (third_party/clownmdemu, compiled as one
-# file with our glue, machine/drive.c) and the cartridges' EEPROM and J-Cart (machine/drive_cart.c). host/ runs the same
+# file with our glue, machine/drive.c) and the cartridges' EEPROM and J-Cart (machine/drive_cart.c), 8 MB without banks and flash
+# chips (machine/drive_flash.c). host/ runs the same
 # machine on the PC.
 
 COMPONENTS = rmlink rmfiles rmsettings rmapps rmui rmlook rmbrowse rminput rminputui rmvideo rmsound rmnet rmnetui emu_platform filecmd rmboot
 
 include ../../mk/circle-stdlib.mk
 
-DRIVEOBJS = machine/drive.o machine/drive_cart.o third_party/svp/svp.o machine/svp_core.o
+DRIVEOBJS = machine/drive.o machine/drive_cart.o machine/drive_flash.o third_party/svp/svp.o machine/svp_core.o
 
 OBJS	= main.o $(DRIVEOBJS) machine/svp_core_start.o \
 	  emu_kernel.o rmfan.o emu_screens.o rmui.o rmlink.o rmsettings.o rmclock.o rmnet.o udpconnection.o rmnetui.o rmnetui_pi.o rmfileserver.o qrcodegen.o rmfiles.o rmapps.o rminput.o rmpadmap.o rmvideo.o \

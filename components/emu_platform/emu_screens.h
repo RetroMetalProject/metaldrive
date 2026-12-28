@@ -35,8 +35,13 @@ enum TEmuScale
 	// RaspMetal (zepto8): a small picture (PICO-8's 128 x 128) on composite, two TV lines a row
 	EmuScaleTV2,			// 2X: NATIVE's width twice over (a square pixel: 4.375 samples, 128 pixels 560
 					// across), each row in four frame rows; the middle rows that fit (480: 120, 576: 128)
-	EmuScaleFit			// FIT: every row in the TV's lines (240, 288), square, area-weighted both ways
+	EmuScaleFit,			// FIT: every row in the TV's lines (240, 288), square, area-weighted both ways
 					// (128 x 128 at 60 Hz: 525 x 240, each line both rows of its pair)
+	EmuScaleFull43,			// RaspMetal: a picture of any size (picture_size), always 4:3: HDMI, the
+					// frame's height, area-weighted both ways, as the HVS's
+	EmuScaleTVFull,			// the same on composite: 640 samples across, each row a TV line, centred; more rows than
+					// lines fitted (progressive: 480 rows two a line)
+	EmuScaleTVFullI			// and interlaced: over 288 rows, each a row of the frame
 };
 // Where a pixel isn't a whole number of output pixels wide (3.75, 2.5), it is area-weighted: an
 // output pixel takes the source pixels it covers by their share, so every pixel is as wide and an edge

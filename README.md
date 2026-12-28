@@ -9,7 +9,7 @@ in the `MD/` folder. No game comes with it. Mega Drive is a trademark of Sega; M
 It keeps the cartridges' saves, static RAM and EEPROM, and takes four pads in Codemasters' J-Cart games. It plays
 Virtua Racing, with its SVP chip. The Mega-CD and the 32X are not supported.
 
-This is the source of MetalDrive 0.5.0.1 beta (build `114cdf23`, shown in its ABOUT).
+This is the source of MetalDrive 0.5.0.2 beta (build `ea2da642`, shown in its ABOUT).
 
 **MetalDrive is not the official clownmdemu.** It uses the core of [clownmdemu](https://github.com/Clownacy/clownmdemu-core),
 modified for the Raspberry Pi. Its author gives it no support: please report its problems here, not there.
@@ -45,7 +45,7 @@ for the Raspberry Pi 4 Model B and 400 and `kernel_2712.img` for the Raspberry P
 Pi 4's start code (Circle's `boot/armstub`). `release.py` packs them into `out/release/`, one zip for every model as
 the catalog offers it (MetalDrive's folder on a RETROMETAL card, `APPS/metaldrive/`), with `SHA256SUMS`.
 
-**Releases:** GitHub Actions builds each tag, `v<version>` (this one `v0.5.0.1-beta`), in these steps and publishes the
+**Releases:** GitHub Actions builds each tag, `v<version>` (this one `v0.5.0.2-beta`), in these steps and publishes the
 zip. Built with the same toolchain, in any folder without spaces in its path, the kernels are byte-identical to the
 release's.
 

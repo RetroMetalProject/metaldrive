@@ -1,6 +1,6 @@
 # Licences
 
-MetalDrive 0.5.0.1 beta, build 114cdf23. Everything here not listed below is MetalDrive's own: **GPL-3.0-or-later**,
+MetalDrive 0.5.0.2 beta, build ea2da642. Everything here not listed below is MetalDrive's own: **GPL-3.0-or-later**,
 Copyright (c) 2026 David Crespo Tascón (`COPYING`).
 
 The kernels join GPL-3.0 code and clownmdemu's AGPL-3.0 code, as section 13 of both licences allows: each part keeps its own.

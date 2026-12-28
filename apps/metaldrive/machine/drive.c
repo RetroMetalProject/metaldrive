@@ -45,6 +45,7 @@ static uint16_t s_pads[EMU_PADS];
 static int16_t s_sound[2 * MAX_SOUND];
 static int s_sound_n, s_sum[2], s_summed;
 static const char *s_error;
+static char s_otp_path[320];             // <game>.otp, a flash chip's one-time area (drive_flash.h)
 
 /* ---- the core's callbacks */
 
@@ -178,7 +179,16 @@ static void unload(void)
     free(s_rom);
     s_rom = NULL;
     drive_cart = NULL;
+    drive_flat = drive_flash_on = 0;
     svp_on = 0;
+}
+
+// The game's path, for the file beside it; the platform then reads the game and calls load
+static esp_err_t load_path(const char *name, const char *path, const char *ext)
+{
+    (void)name;
+    snprintf(s_otp_path, sizeof(s_otp_path), "%.*s.otp", (int)(strlen(path) - strlen(ext)), path);
+    return ESP_ERR_NOT_SUPPORTED;
 }
 
 static esp_err_t load(const char *name, uint8_t *rom, size_t size)
@@ -208,7 +218,13 @@ static esp_err_t load(const char *name, uint8_t *rom, size_t size)
     s_rom_crc = emu_crc32(0, rom, size);
     const bool chip = svp_wanted(rom, size);
     drive_cart_find(rom, size);
+    const bool runs = drive_flash_find(rom, size, s_rom_crc, s_otp_path[0] ? s_otp_path : NULL);
     free(own);
+    if (!runs) {
+        s_error = "Protected version: its cartridge's .otp file is missing";
+        unload();
+        return ESP_ERR_NOT_SUPPORTED;
+    }
 
     s_callbacks = (ClownMDEmu_Callbacks){
         .colour_updated = colour_updated, .scanline_rendered = scanline_rendered, .input_requested = input_requested,
@@ -282,11 +298,17 @@ static const int16_t *samples_stereo(int *n) { *n = s_sound_n; return s_sound; }
 static void reset(void)                 // the console's button
 {
     if (svp_on) svp_reset();
+    drive_flash_reset();
     ClownMDEmu_SoftReset(&s_md, cc_true, cc_false);
+    drive_flash_banked(s_md.state.cartridge_bankswitch);
 }
 
 static uint8_t *battery(size_t *len)
 {
+    if (s_loaded && drive_flash_on) {
+        *len = sizeof(drive_flash.save);
+        return drive_flash.save;
+    }
     const bool there = s_loaded && ((drive_cart && drive_cart->bytes) ||
                                     (s_md.state.external_ram.size != 0 && s_md.state.external_ram.non_volatile));
     *len = there ? sizeof(s_md.state.external_ram.buffer) : 0;
@@ -335,6 +357,7 @@ static int drive_state_save(const char *path)
     for (int i = 0; i < 3 && ok; i++) ok = fwrite((char *)s + PARTS[i].from, PARTS[i].to - PARTS[i].from, 1, f) == 1;
     svp_sync();
     if (ok && svp_on) ok = fwrite(&svp, sizeof(svp), 1, f) == 1;        // Virtua Racing's states only
+    if (ok && drive_flash_on) ok = fwrite(&drive_flash, sizeof(drive_flash), 1, f) == 1;
     if (f && fclose(f) != 0) ok = false;
     free(s);
     return ok ? 0 : -1;
@@ -350,6 +373,8 @@ static int drive_state_load(const char *path)
     for (int i = 0; i < 3 && ok; i++) ok = fread((char *)s + PARTS[i].from, PARTS[i].to - PARTS[i].from, 1, f) == 1;
     static svp_state_t chip;
     if (ok && svp_on) ok = fread(&chip, sizeof(chip), 1, f) == 1;
+    static drive_flash_t flash;
+    if (ok && drive_flash_on) ok = fread(&flash, sizeof(flash), 1, f) == 1;
     fclose(f);
     if (ok) {
         if (svp_on) {
@@ -358,6 +383,8 @@ static int drive_state_load(const char *path)
             svp_loaded();
         }
         ClownMDEmu_LoadState(&s_md, &s->core);
+        if (drive_flash_on) drive_flash = flash;
+        drive_flash_banked(s_md.state.cartridge_bankswitch);
         s_md.controller_manager.state = s->pads;
         memcpy(s_colour, s->colour, sizeof(s_colour));
     }
@@ -413,7 +440,7 @@ static cvbsfb_yuv_t color(uint8_t v, int p) { (void)v; (void)p; return (cvbsfb_y
 const emu_machine_t DRIVE_MACHINE = {
     .id = "metaldrive", .title = "METALDRIVE", .dir = "MD", .exts = EXTS, .ui = &emu_outer_ui, .outer = &drive_outer,
     .pitch = PITCH, .palettes = 1, .palette_label = palette_label, .color = color, .color_rgb = color_rgb,
-    .load = load, .load_error = load_error, .unload = unload, .pal = pal, .mapper = mapper, .frame = frame, .frame6 = frame6,
+    .load = load, .load_path = load_path, .load_error = load_error, .unload = unload, .pal = pal, .mapper = mapper, .frame = frame, .frame6 = frame6,
     .samples = samples, .samples_stereo = samples_stereo, .reset = reset, .battery = battery,
     .state_save = drive_state_save, .state_load = drive_state_load, .screen_width = screen_width, .stat = stat,
     .rgb32 = true, .tv_width = true, .release = release,

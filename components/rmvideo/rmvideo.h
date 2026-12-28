@@ -277,6 +277,11 @@ public:
 	// list word 4060, down at 4072), Linux's scale words with the Pi 5's centred phase
 	static void SetHVSScale (unsigned nSrcWidth, unsigned nSrcHeight, unsigned nX, unsigned nY, unsigned nDstWidth,
 				 unsigned nDstHeight, const void *pPage0, unsigned nPageBytes, boolean bArea = FALSE);
+	// another part of the same framebuffer shown (its top left, nSrcWidth x nSrcHeight, up to SetHVSScale's size) at
+	// another place, area-weighted: written with the next FlipHVSScale, so the size changes with the picture and the
+	// framebuffer isn't made again
+	static void ResizeHVSScale (unsigned nSrcWidth, unsigned nSrcHeight, unsigned nX, unsigned nY, unsigned nDstWidth,
+				    unsigned nDstHeight);
 	static void FlipHVSScale (unsigned nPage);
 	static void ClearHVSScale (void);
 	static void FixHVSScale (void);

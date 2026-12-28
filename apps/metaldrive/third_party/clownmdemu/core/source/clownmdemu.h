@@ -19,6 +19,7 @@
 #include "sync.h"
 #include "vdp.h"
 #include "drive_cart.h" /* raspmetal: the cartridges' EEPROM and J-Cart (machine/) */
+#include "drive_flash.h" /* raspmetal: 8 MB without banks, the flash chip (machine/) */
 #include "svp/svp.h" /* raspmetal: Virtua Racing's chip (third_party/svp) */
 
 #ifdef __cplusplus

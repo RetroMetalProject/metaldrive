@@ -19,7 +19,7 @@
 
 <main id="top">
 <h1 class="title">METALDRIVE</h1>
-<p class="lead">The Sega Mega Drive for the Raspberry Pi · version 0.5.0.1 beta</p>
+<p class="lead">The Sega Mega Drive for the Raspberry Pi · version 0.5.0.2 beta</p>
 
 <nav class="toc">
 <ol>
@@ -100,6 +100,10 @@ it work too. Put the cursor on a game and press <kbd>ENTER</kbd>.</p>
   Japan and Europe. USA and JPN run at 60 Hz, EUR at 50 Hz.</li>
   <li><b>In a folder with more than 256 entries</b> the console isn't shown, so that the list opens at once.</li>
   <li><b>What it doesn't run</b>: Mega-CD and 32X games. MetalDrive says so for 32X games.</li>
+  <li><b>Cartridges of up to 8 MB</b> run, the new games' too.</li>
+  <li><b>A few new games check a code</b> kept in their own cartridge's save chip. MetalDrive then says "Protected version: its
+  cartridge's .otp file is missing": the code, read from your cartridge, goes in a file beside the game with its name,
+  <code>name.otp</code>. MetalDrive doesn't bring any.</li>
   <li><b>Virtua Racing</b>, whose cartridge has a chip of its own for its 3D, does run, at the console's speed.</li>
 </ul>
 <figure><img src="images/game.png" alt="A game running" width="1280" height="720">
@@ -203,6 +207,7 @@ it leaves the <code>MD</code> folder as it is: your games and saves stay.</p>
   <tr><td>"No games here."</td><td>The folder has no games: copy yours into it, unzipped, or go to another folder
   (section 4).</td></tr>
   <tr><td>"32X games aren't supported"</td><td>MetalDrive can't run them (section 4).</td></tr>
+  <tr><td>"Protected version: ..."</td><td>The game needs a code from its own cartridge (section 4).</td></tr>
   <tr><td>A state doesn't load</td><td>It may be from another version of MetalDrive (5.2).</td></tr>
   <tr><td>A save is lost after switching off</td><td>Open the menu before you switch the Pi off (5.1).</td></tr>
   <tr><td>A pad does nothing in a game</td><td>INPUT: which player is it? Players 3 and 4 only play in some games
@@ -245,7 +250,7 @@ carries.</p>
 <p>Raspberry Pi is a trademark of Raspberry Pi Ltd. Mega Drive is a trademark of Sega; MetalDrive is not affiliated
 with Sega.</p>
 
-<footer>MetalDrive 0.5.0.1 beta · © 2026 David Programa · <a href="https://retrometalproject.github.io/launcher/en.html">RetroMetal guide</a></footer>
+<footer>MetalDrive 0.5.0.2 beta · © 2026 David Programa · <a href="https://retrometalproject.github.io/launcher/en.html">RetroMetal guide</a></footer>
 </main>
 </body>
 </html>
