@@ -264,6 +264,40 @@ int EmuTVWidth (const TEmuGame &G, TEmuScale Scale)
 	       : nNum > 0 ? (2 * nGameW * nNum * 35 + 16 * nDen) / (32 * nDen) : 640;
 }
 
+// RaspMetal
+void EmuSetAspect (TEmuGame *pGame, TEmuAspect Aspect)
+{
+	const bool bShape = Aspect == EmuAspectTV && pGame->nShapeNum > 0;
+	pGame->nAspectNum = bShape ? pGame->nShapeNum : Aspect == EmuAspect43 ? 4 * pGame->nHeight : 1;
+	pGame->nAspectDen = bShape ? pGame->nShapeDen : Aspect == EmuAspect43 ? 3 * GameWidth (*pGame) : 1;
+}
+
+TEmuPlace EmuPlace (const TEmuGame &G, TEmuScale Scale, int nWidth, int nHeight)
+{
+	const int nGameW = GameWidth (G) > 0 ? GameWidth (G) : 1, nRows = G.nHeight > 0 ? G.nHeight : 1;
+	const long long nNum = G.nAspectNum > 0 ? G.nAspectNum : 1, nDen = G.nAspectNum > 0 && G.nAspectDen > 0 ? G.nAspectDen : 1;
+	TEmuPlace P = {0, 0, 0, nHeight};
+	if (Scale == EmuScaleInteger)
+	{
+		const int nDown = nHeight / nRows > 1 ? nHeight / nRows : 1;
+		int nAcross = (int) ((2 * nDown * nNum + nDen) / (2 * nDen));
+		while (nAcross > 1 && nGameW * nAcross > nWidth)
+		{
+			nAcross--;
+		}
+		P.nWidth = nGameW * (nAcross > 1 ? nAcross : 1);
+		P.nHeight = nRows * nDown;
+	}
+	else
+	{
+		P.nWidth = (int) ((2 * nGameW * nNum * nHeight + nRows * nDen) / (2 * nRows * nDen));
+	}
+	P.nWidth = P.nWidth > nWidth ? nWidth : P.nWidth;
+	P.nX = ((nWidth - P.nWidth) / 2) & ~3;
+	P.nY = P.nHeight < nHeight ? (nHeight - P.nHeight) / 2 : 0;
+	return P;
+}
+
 int EmuDrawGame (const TRMSurface &S, const TEmuGame &G, TEmuScale Scale, bool bBars, bool bDim)
 {
 	s_bDim = bDim;
@@ -271,17 +305,16 @@ int EmuDrawGame (const TRMSurface &S, const TEmuGame &G, TEmuScale Scale, bool b
 	{							// (the GPU scales it), or behind a menu at full size
 		Scale = EmuScaleInteger;
 	}
-	// X3 each pixel 3 wide; 4:3 the TV's width, 960 (256 pixels 3.75 wide, 320 pixels 3); composite's
+	// 4:3 the TV's width, 960 (256 pixels 3.75 wide, 320 pixels 3); composite's
 	// NATIVE the TV's width too, 640 samples (2.5 for 256 pixels: the console's 5.37 MHz on the encoder's
 	// 13.5; 2 for 320, its 6.71 MHz), SHARP 2 samples a pixel; each row 3 times, or twice on composite (both
-	// rows of a TV line's pair). RaspMetal: on a 1080-line frame each row 4 times, X3 4 wide
-	// (whole pixels), 4:3 1280 (256 pixels 5 wide, 320 pixels 4)
+	// rows of a TV line's pair). RaspMetal: on a 1080-line frame each row 4 times, 4:3 1280 (256 pixels 5
+	// wide, 320 pixels 4)
 	const bool bTV = Scale == EmuScaleTV || Scale == EmuScaleTVSharp || Scale == EmuScaleTV2;
 	const bool b1080 = !bTV && S.nHeight >= 1080;
 	if (Scale == EmuScaleFiltered)		// RaspMetal
 	{
-		const int nRows = G.nHeight > 0 ? G.nHeight : 1;
-		return DrawFiltered (S, G, bBars, (2 * GameWidth (G) * S.nHeight + nRows) / (2 * nRows), S.nHeight, 1);
+		return DrawFiltered (S, G, bBars, EmuPlace (G, Scale, S.nWidth, S.nHeight).nWidth, S.nHeight, 1);
 	}
 	if (Scale == EmuScaleFit)		// RaspMetal: composite, every row in the TV's lines
 	{
@@ -315,14 +348,9 @@ int EmuDrawGame (const TRMSurface &S, const TEmuGame &G, TEmuScale Scale, bool b
 		nRep = S.nHeight / (G.nHeight > 0 ? G.nHeight : 1);
 		nRep = nRep < 1 ? 1 : nRep;
 	}
-	// RaspMetal: a machine's pixel shape (num / den as wide as tall): TV that width, rounded;
-	// WHOLE the whole number of pixels nearest it; composite's NATIVE 2.5 samples for an 8:7 pixel (35 / 16
-	// for a square one: 256 at 8:7 is 640, 352 at 6:7 660)
-	const int nNum = G.nShapeNum, nDen = G.nShapeDen > 0 ? G.nShapeDen : 1;
-	const int nGameW = GameWidth (G);		// RaspMetal: the size's width
-	const int nOutW =   Scale == EmuScaleX3 || Scale == EmuScaleCrop || Scale == EmuScaleInteger ? nGameW * nRep
-			  : Scale == EmuScaleShape && nNum > 0 ? (2 * nGameW * nNum * nRep + nDen) / (2 * nDen)
-			  : Scale == EmuScaleWhole && nNum > 0 ? nGameW * ((2 * nNum * nRep + nDen) / (2 * nDen))
+	// RaspMetal: composite's NATIVE by the machine's pixel shape: 2.5 samples for an 8:7 pixel (35 / 16 for a
+	// square one: 256 at 8:7 is 640, 352 at 6:7 660)
+	const int nOutW =   Scale == EmuScaleInteger ? EmuPlace (G, Scale, S.nWidth, S.nHeight).nWidth
 			  : bTV ? EmuTVWidth (G, Scale) : b1080 ? 1280 : 960;
 	// RaspMetal: a game taller than the output has room for at this scale (the Next's 256 rows at
 	// 720p, 768, or on NTSC's 480) shows its middle rows
@@ -400,18 +428,40 @@ int EmuDrawGame (const TRMSurface &S, const TEmuGame &G, TEmuScale Scale, bool b
 	return nOutW;
 }
 
-void EmuCopyGame (const TRMSurface &S, const TEmuGame &G)
+void EmuCopyGame (const TRMSurface &S, const TEmuGame &G, int nTimes)
 {
 	alignas (16) static uint32_t s_Row[2048];
-	const int w = G.nWidth < S.nWidth ? G.nWidth : S.nWidth, h = G.nHeight < S.nHeight ? G.nHeight : S.nHeight;
+	const int w = G.nWidth * nTimes < S.nWidth ? G.nWidth : S.nWidth / nTimes;
+	const int h = G.nHeight * nTimes < S.nHeight ? G.nHeight : S.nHeight / nTimes;
 	for (int y = 0; y < h; y++)
 	{
-		const uint32_t *pSrc = (const uint32_t *) (G.pPixels + (intptr_t) y * G.nPitch);
-		for (int x = 0; x < w; x++)
+		const uint8_t *pBytes = G.pPixels + (intptr_t) y * G.nPitch;
+		const uint32_t *pSrc = (const uint32_t *) pBytes;
+		if (nTimes == 2)
 		{
-			s_Row[x] = pSrc[x] | 0xFF000000U;
+			for (int x = 0; x < w; x++)
+			{
+				s_Row[2 * x] = s_Row[2 * x + 1] = G.bRGB ? pSrc[x] | 0xFF000000U : G.pLut[pBytes[x]];
+			}
 		}
-		PutRow (S.pPixels + (intptr_t) y * S.nPitch, s_Row, w);
+		else if (G.bRGB)
+		{
+			for (int x = 0; x < w; x++)
+			{
+				s_Row[x] = pSrc[x] | 0xFF000000U;
+			}
+		}
+		else
+		{
+			for (int x = 0; x < w; x++)
+			{
+				s_Row[x] = G.pLut[pBytes[x]];
+			}
+		}
+		for (int k = 0; k < nTimes; k++)
+		{
+			PutRow (S.pPixels + (intptr_t) (y * nTimes + k) * S.nPitch, s_Row, w * nTimes);
+		}
 	}
 }
 
@@ -704,7 +754,19 @@ void EmuDrawProgress (const TRMSurface &S, const TRMFont &F, const TEmuProgressM
 // RaspMetal: the OSD. The labels' column the widest label and two spaces, then
 // the widest value; half a character's padding at the sides, a quarter of a line above and below; opaque (composite presents only
 // the box, with its own ground)
-void EmuDrawOsd (const TRMSurface &S, const TRMFont &F, const TEmuOsdModel &M, int *pRect)
+// bFlush's box: a pixel left of the text and one above, none after it; in the corner at the right, at the top or the bottom
+static TRMSurface FlushBox (const TRMSurface &S, int nTextWidth, int nHeight, bool bTop, int *pRect)
+{
+	const int w = std::min (1 + nTextWidth, S.nWidth), h = std::min (1 + nHeight, S.nHeight), x = S.nWidth - w, y = bTop ? 0 : S.nHeight - h;
+	RMFill (S, x, y, w, h, Panel);
+	if (pRect != 0)
+	{
+		pRect[0] = x, pRect[1] = y, pRect[2] = w, pRect[3] = h;
+	}
+	return {S.pPixels + (intptr_t) (y + 1) * S.nPitch + x + 1, w - 1, h - 1, S.nPitch};
+}
+
+void EmuDrawOsd (const TRMSurface &S, const TRMFont &F, const TEmuOsdModel &M, int *pRect, bool bFlush)
 {
 	const int cw = F.nWidth, ch = F.nHeight, row = ch + (ch >= 16 ? ch / 8 : 1);
 	const int px = std::max (2, cw / 2), py = std::max (1, ch / 4);
@@ -713,6 +775,18 @@ void EmuDrawOsd (const TRMSurface &S, const TRMFont &F, const TEmuOsdModel &M, i
 	{
 		lw = std::max (lw, RMTextWidth (M.pLines[i].pLabel, F));
 		vw = std::max (vw, RMTextWidth (M.pLines[i].pValue, F));
+	}
+	if (bFlush)
+	{
+		const int nGap = cw / 2 + 1;
+		vw = std::max (vw, 6 * cw);		// ("1.4GHz": the box as wide whatever the figures)
+		const TRMSurface B = FlushBox (S, lw + nGap + vw, M.nLines * (ch + 1), true, pRect);
+		for (int i = 0; i < M.nLines; i++)
+		{
+			RMText (B, 0, i * (ch + 1), M.pLines[i].pLabel, F, Grey, Panel);
+			RMText (B, lw + nGap, i * (ch + 1), M.pLines[i].pValue, F, White, Panel);
+		}
+		return;
 	}
 	const int w = px + lw + 2 * cw + vw + px, h = py + M.nLines * row + py;
 	const int x = S.nWidth - 2 * cw - w, y = ch;
@@ -730,11 +804,18 @@ void EmuDrawOsd (const TRMSurface &S, const TRMFont &F, const TEmuOsdModel &M, i
 	}
 }
 
-void EmuDrawToast (const TRMSurface &S, const TRMFont &F, const char *pTitle, const char *pValue, int *pRect)
+void EmuDrawToast (const TRMSurface &S, const TRMFont &F, const char *pTitle, const char *pValue, int *pRect, bool bFlush)
 {
 	const int cw = F.nWidth, ch = F.nHeight, row = ch + (ch >= 16 ? ch / 8 : 1);	// EmuDrawOsd's measures
 	const int px = std::max (2, cw / 2), py = std::max (1, ch / 4);
 	const int tw = std::max (RMTextWidth (pTitle, F), RMTextWidth (pValue, F));
+	if (bFlush)
+	{
+		const TRMSurface B = FlushBox (S, tw, 2 * (ch + 1), false, pRect);
+		RMText (B, 0, 0, pTitle, F, Grey, Panel);
+		RMText (B, 0, ch + 1, pValue, F, White, Panel);
+		return;
+	}
 	const int w = px + tw + px, h = py + 2 * row + py;
 	const int x = S.nWidth - 2 * cw - w, y = S.nHeight - ch - h;
 	RMFill (S, x - 1, y - 1, w + 2, h + 2, Divider);

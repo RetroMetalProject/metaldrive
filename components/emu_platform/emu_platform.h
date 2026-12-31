@@ -131,9 +131,8 @@ typedef struct {
     // ("header J U E, runs as USA, 60 Hz"); false: none
     bool (*release)(const char *path, char tag[8], char info[64], bool *marked);
     // RaspMetal: a pixel's shape on a TV for the game's width (its dot clock's), *num / *den as
-    // wide as tall (the PC Engine: 8 / 7 up to 288 pixels, 6 / 7 above), or NULL. With it the PICTURE row
-    // is TV (that shape, area-weighted; the default), WHOLE (whole pixels on each axis, X the nearest to
-    // the shape) and 4:3, and composite's NATIVE takes the shape (2.5 samples for an 8:7 pixel)
+    // wide as tall (the PC Engine: 8 / 7 up to 288 pixels, 6 / 7 above), or NULL. ASPECT RATIO's
+    // TV is that shape, and composite's NATIVE takes it (2.5 samples for an 8:7 pixel)
     void (*pixel_shape)(int width, int *num, int *den);
     // RaspMetal: BUTTONS starts NORMAL (south and west give EMU_PAD_B), not INVERT
     bool buttons_normal;
@@ -198,6 +197,12 @@ typedef struct {
     // NextZXOS, which has no card in quick mode): asked after each frame; true stops it as EXIT TO MENU does, the outer screen's
     // message the game's name and why ("went back to NextZXOS"). NULL: never
     bool (*ended)(char *why, size_t n);
+    // RaspMetal: files of the machine's the card lacks and the catalog may
+    // list (its entry's `file` lines: METALSTATION's BIOS): asked once a boot, in the outer screen with the network up; the
+    // progress screen's heading ("DOWNLOADING THE BIOS") if it wants them fetched, NULL if the card has them. NULL: never.
+    // Needs the app built with EMU_CATALOG_FILES (rmhttps, rmcatalog, Mbed TLS)
+    const char *(*files_wanted)(void);
+    const char *files_done;             // the outer screen's line once they arrived ("BIOS downloaded"); NULL: "N files downloaded"
     // RaspMetal: rows of the machine's own after `setting` (METALDORE's JOYSTICK SWAP), shown after
     // it in the in-game menu and SETTINGS, each kept in settings.txt (the machine's first row as setting=, the n-th as
     // setting<n>=); up to EMU_MACHINE_ROWS with `setting`. NULL: none
@@ -219,6 +224,12 @@ typedef struct {
     // told as a console's lid tells it; false: it couldn't. The menu's DISC row (left and right choose, Enter inserts) while there is more than one
     int (*discs)(int *current);
     bool (*insert_disc)(int disc);
+    // RaspMetal (METALNESS's disks): the row's name ("DISK"; NULL: "DISC") and a disc's ("SIDE B"; NULL: "2 of 4")
+    const char *disc_title;
+    const char *(*disc_label)(int disc);
+    // RaspMetal (METALNESS): the extension the loaded game's battery RAM is kept under (a disk's changes, ".dsv", apart from a
+    // cartridge's of the same name); NULL: ".sav"
+    const char *(*battery_ext)(void);
 } emu_machine_t;
 
 enum { EMU_CAP_STATES = 1, EMU_CAP_RESET_KINDS = 2, EMU_CAP_NMI = 4, EMU_CAP_DRIVE = 8 };
@@ -270,6 +281,9 @@ bool emu_frame_shown(void);
 // RaspMetal (METALSTATION): what drawing the picture took lately, in microseconds: time a machine working ahead in the
 // frame's end must leave
 unsigned emu_draw_us(void);
+
+// RaspMetal (METALNESS): a short notice over the game, as F7's (HDMI): "DISK", "SIDE B"
+void emu_toast(const char *title, const char *value);
 
 // RaspMetal: a player's pad (0 the first) with its analog controls, through its map (REMAP): the sticks
 // -128 to 127 (right and down positive), the triggers 0 to 255, the buttons by their place (A south, B east, X west,

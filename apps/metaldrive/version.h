@@ -7,6 +7,6 @@
 #ifndef RM_METALDRIVE_VERSION_H
 #define RM_METALDRIVE_VERSION_H
 
-#define METALDRIVE_VERSION	"0.5.0.2 beta"
+#define METALDRIVE_VERSION	"0.5.0.3 beta"
 
 #endif

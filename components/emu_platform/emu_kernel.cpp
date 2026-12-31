@@ -11,6 +11,7 @@
 // <dir>/settings.txt.
 #include <sys/stat.h>
 #include <circle/actled.h>
+#include <circle/bcmwatchdog.h>
 #include <circle/bcmframebuffer.h>
 #include <circle/cputhrottle.h>
 #include <circle/devicenameservice.h>
@@ -64,6 +65,7 @@
 #include "rmvideo.h"
 #include "rmsound.h"
 #include <math.h>
+#include "fonts/fixed5x7.h"
 #include "fonts/terminusbold16x8.h"
 #include "fonts/terminusbold20x10.h"
 #include "fonts/terminusbold32x16.h"
@@ -273,7 +275,6 @@ enum TState { StatePicker, StateGame, StateMenu };
 #define MIN_TASKS_US	1500
 #define TIGHT_GIVE_EVERY	60	// RaspMetal: tight frames in a row before the link's chance
 
-static const char *const s_ScaleLabel[] = {"X3", "4:3"};
 // RaspMetal: the VIDEO row's modes on HDMI (an app's own, ChooseAppHDMI), as the WORK games'
 static const struct { const char *pName; unsigned nLines, nHz; } s_HDMIModes[] =
 	{{"HDMI 720p60", 720, 60}, {"HDMI 720p50", 720, 50}, {"HDMI 1080p60", 1080, 60}, {"HDMI 1080p50", 1080, 50},
@@ -295,15 +296,14 @@ static unsigned NextHDMIMode (unsigned i, int nDelta)
 }
 
 // RaspMetal: the scale drawn, for `emu` (TEmuScale's order)
-static const char *const s_GameScaleLabel[] = {"X3", "4:3", "NATIVE", "SHARP", "TV", "WHOLE", "CROP 240P", "INTEGER",
-						"AREA", "HW 2X", "2X", "FIT", "4:3", "4:3", "4:3"};	// AREA: once FILTERED
-// RaspMetal: the PICTURE row's values, in order: a machine with a pixel shape, and the others;
-// a machine taller than 240 rows
-static const TEmuScale s_ShapeScales[] = {EmuScaleShape, EmuScaleWhole, EmuScale43};
-static const TEmuScale s_PlainScales[] = {EmuScaleX3, EmuScale43};
+static const char *const s_GameScaleLabel[] = {"4:3", "NATIVE", "SHARP", "INTEGER", "AREA", "HW 2X", "2X", "FIT", "4:3", "4:3", "4:3"};	// AREA: once FILTERED
+// RaspMetal: ASPECT RATIO's values, and settings.txt's names for them (TEmuAspect's order)
+static const char *const s_AspectLabel[] = {"TV", "4:3", "SQUARE"};
+static const char *const s_AspectSetting[] = {"tv", "4:3", "square"};
 // RaspMetal: HW 2X on the Pi 5 too, the frame scaled by our own HVS lists
 // RaspMetal: INTEGER, HW 2X, FILTERED, independent of VIDEO CROP (F7); the old CROP 240P is
 // INTEGER with CROP 240P
+// (every machine's with a choice, but a small picture's)
 static const TEmuScale s_TallScales[] = {EmuScaleInteger, EmuScaleHW2, EmuScaleFiltered};
 #define TALL_SCALES	3
 // RaspMetal: VIDEO CROP (F6), a tall machine's rows shown on HDMI 720p and 1080p: all, or the middle ones
@@ -328,8 +328,8 @@ static int CropIndex (int nRows)	// a machine's crop_rows: its s_CropRows index,
 static const TEmuScale s_SmallScales[] = {EmuScaleInteger, EmuScaleFiltered};
 #define SMALL_SCALES	2
 // RaspMetal: settings.txt's names for them (TEmuScale's order)
-static const char *const s_ScaleSetting[] = {"x3", "4:3", "x3", "x3", "tv", "whole", "crop", "integer", "filtered",
-					      "hw2", "2x", "fit"};
+static const char *const s_ScaleSetting[] = {"4:3", "native", "sharp", "integer", "filtered", "hw2", "2x", "fit",
+					      "4:3", "4:3", "4:3"};
 // RaspMetal: TIMING, every machine's: MACHINE, its own 50 or 60 Hz (five frames in six
 // refreshes, or six in five, where the display differs: the right pitch and speed), or VIDEO, a frame a refresh
 static const char *const s_TimingLabel[] = {"VIDEO", "MACHINE"};
@@ -347,16 +347,16 @@ static const char *OutputLabel (TRMVideoOutput Output)
 
 enum TMenuItem { MenuContinue, MenuSave, MenuLoad, MenuPicture, MenuPixels, MenuTiming, MenuVideo, MenuButtons,
 		 MenuPalette, MenuSetting, MenuGames, MenuReset, MenuExit, MenuNmi, MenuDrive, MenuOutput, MenuControls, MenuOsd,
-		 MenuCrop,
+		 MenuCrop, MenuAspect,
 		 MenuSetting2, MenuSetting3, MenuSetting4,	// RaspMetal: the machine's rows after the first
 		 MenuDisc,					// METALSTATION
 		 MenuCount };
 // The rows' order: every machine's; RaspMetal (114): a machine with its own screens (MetalNext's) has NMI,
 // RESET, DRIVE, then GAMES as EXIT TO MENU
-static const int s_MenuOrder[] = {MenuContinue, MenuSave, MenuLoad, MenuDisc, MenuCrop, MenuPicture, MenuPixels, MenuTiming, MenuOutput,
+static const int s_MenuOrder[] = {MenuContinue, MenuSave, MenuLoad, MenuDisc, MenuCrop, MenuPicture, MenuAspect, MenuPixels, MenuTiming, MenuOutput,
 				  MenuVideo, MenuOsd, MenuButtons, MenuPalette, MenuSetting, MenuSetting2, MenuSetting3,
 				  MenuSetting4, MenuGames, MenuReset, MenuExit};
-static const int s_UIMenuOrder[] = {MenuContinue, MenuSave, MenuLoad, MenuDisc, MenuCrop, MenuPicture, MenuPixels, MenuTiming, MenuVideo,
+static const int s_UIMenuOrder[] = {MenuContinue, MenuSave, MenuLoad, MenuDisc, MenuCrop, MenuPicture, MenuAspect, MenuPixels, MenuTiming, MenuVideo,
 				    MenuOsd, MenuButtons, MenuPalette, MenuSetting, MenuSetting2, MenuSetting3, MenuSetting4, MenuNmi,
 				    MenuReset, MenuDrive, MenuControls, MenuGames, MenuExit};		// RaspMetal: CONTROLS above EXIT TO MENU
 
@@ -384,6 +384,25 @@ struct TGameFile
 	bool		bTagMarked;
 };
 
+// RaspMetal: development (rmdev=1): a stuck board restarts into the launcher, as the PS2 probe's. The timer's
+// interrupt feeds the hardware's watchdog (15 s at most) while the loop gave a sign of life in the last minute (a game's load,
+// a file's copy) and, once the link's `guard <s>` asked for it, while the PC has said `guard` again in time (a test left alone:
+// a game that runs on with the link dead)
+#define WATCHDOG_QUIET_US	60000000u
+static CBcmWatchdog *s_pWatchdog;
+static volatile u64 s_nHeartbeat, s_nGuardUs, s_nGuardAt;
+static volatile int s_nHang;
+static void WatchdogTick (void)			// 100 times a second
+{
+	static unsigned s_nTicks;
+	const u64 nNow = CTimer::GetClockTicks64 ();
+	if (   ++s_nTicks % 100 == 0 && s_pWatchdog != 0 && nNow - s_nHeartbeat < WATCHDOG_QUIET_US
+	    && (s_nGuardUs == 0 || nNow - s_nGuardAt < s_nGuardUs))
+	{
+		s_pWatchdog->Start (CBcmWatchdog::MaxTimeoutSeconds);
+	}
+}
+
 class CEmuKernel
 {
 public:
@@ -392,6 +411,7 @@ public:
 	boolean Initialize (void);
 	int Run (void);			// 0: halt, 1: reboot
 	void Progress (const emu_progress_t *pProgress);	// RaspMetal: emu_progress
+	void Toast (const char *pTitle, const char *pValue);	// RaspMetal: emu_toast
 	bool ProgressCancel (void);				// RaspMetal: emu_progress_cancel
 	int WrongHDMIPort (void);				// RaspMetal: the display on HDMI1
 	int RestartHere (void);
@@ -408,6 +428,8 @@ public:
 	boolean CropShown (void) const;				// RaspMetal: VIDEO CROP and F6, F7 (a tall machine on HDMI)
 	void StepCrop (int nDelta);				// RaspMetal: VIDEO CROP's next value (F6, the rows)
 	void StepScale (int nDelta);				// VIDEO SCALING's (F7, the rows)
+	boolean AspectShown (void) const;			// RaspMetal: ASPECT RATIO's row, the picture placed by EmuPlace
+	void StepAspect (int nDelta);
 	void FullFrame (void);					// RaspMetal: the frame at the display's size again (screens)
 	// RaspMetal: VIDEO's mode chosen in its row on both outputs, its question under it, Enter
 	// switches; the rows back to what is set when the selection leaves them (ResetChoices)
@@ -443,6 +465,7 @@ private:
 	boolean Load (unsigned nGame);
 	void Unload (void);
 	void SaveBattery (boolean bForce);
+	const char *BatteryExt (void) const	{ return m_pMachine->battery_ext != 0 ? m_pMachine->battery_ext () : ".sav"; }
 	char StateChar (int nSlot) const	{ return nSlot <= 9 ? '0' + nSlot : 'A' + nSlot - 10; }
 	std::string Path (const TGameFile &rGame, const char *pSuffix) const;	// beside the game
 	std::string OwnFile (const char *pName) const;	// RaspMetal
@@ -476,7 +499,8 @@ private:
 	{
 		int nNow = 0;
 		return m_pMachine->discs != 0 && m_pMachine->discs (&nNow) > 1 && m_nDisc >= 0 && m_nDisc != nNow
-		       ? "ENTER: insert disc " + std::to_string (m_nDisc + 1) : std::string ();
+		       ? (m_pMachine->disc_label != 0 ? std::string ("ENTER to insert ") + m_pMachine->disc_label (m_nDisc)
+					      : "ENTER: insert disc " + std::to_string (m_nDisc + 1)) : std::string ();
 	}
 	int m_nPictureOf[2] = {0, 0};				// the Pi 5's: each list's size (w << 16 | h)
 	void UpdateFrameBuffer (void);		// RaspMetal: HW 2X's own frame size
@@ -492,6 +516,8 @@ private:
 	static boolean CmdGames (int argc, char **argv, CString *pReply, void *pParam);
 	static boolean CmdLoad (int argc, char **argv, CString *pReply, void *pParam);
 	static boolean CmdEmu (int argc, char **argv, CString *pReply, void *pParam);
+	static boolean CmdGuard (int argc, char **argv, CString *pReply, void *pParam);
+	static boolean CmdHang (int argc, char **argv, CString *pReply, void *pParam);
 	static boolean CmdState (int argc, char **argv, CString *pReply, void *pParam);
 	static boolean CmdMenu (int argc, char **argv, CString *pReply, void *pParam);
 	static boolean CmdTone (int argc, char **argv, CString *pReply, void *pParam);
@@ -505,6 +531,7 @@ private:
 	CExceptionHandler	m_ExceptionHandler;
 	CInterruptSystem	m_Interrupt;
 	CTimer			m_Timer;
+	CBcmWatchdog		m_Watchdog;	// RaspMetal: development (WatchdogTick)
 	CLogger			m_Logger;
 	CScheduler		m_Scheduler;
 	CUSBHCIDevice		m_USBHCI;
@@ -574,7 +601,9 @@ private:
 	boolean			m_bHVSFailed;		// RaspMetal: the Pi 3's or 4's HVS scaling not found: INTEGER by the CPU
 	unsigned		m_nHVSFrames;		// frames since the HVS's scaling was set, until our plane is seen
 	unsigned		m_nHVSOutX, m_nHVSOutY, m_nHVSOutW, m_nHVSOutH;	// the Pi 5: INTEGER's place and size, 0: none
-	boolean			m_bHVSArea;		// the HVS's frame FILTERED (area-weighted), not INTEGER
+	CRMVideo::TPlaneKernel	m_HVSKernel;		// the HVS's frame INTEGER (exact), AREA, or HW 2X (chosen)
+	int			m_nPlacedAs = -1;	// the scale and shape the HVS's frame was made for
+	TEmuAspect		m_Aspect = EmuAspectTV;	// ASPECT RATIO
 
 	// settings (the menu's, saved in <dir>/settings.txt)
 	TEmuScale		m_Scale;
@@ -611,6 +640,8 @@ private:
 			SetGain, SetChannels, SetExit,	// AUDIO GAIN, AUDIO CHANNELS, EXIT
 			SetAudioOut,			// AUDIO OUTPUT
 			SetCrop,			// VIDEO CROP
+			SetAspect,			// ASPECT RATIO
+			SetCRTH, SetCRTV,		// CRT H OFFSET, CRT V OFFSET
 			SetMachine2, SetMachine3, SetMachine4,	// the machine's rows after the first
 			SetCount };	// RaspMetal: the machine's own rows too: the devices are INPUT's
 	TEmuUISetting		m_Settings[SetCount];
@@ -650,6 +681,7 @@ private:
 	unsigned		m_nCardChanges;		// File Commander's runs (the file server's count adds to it)
 	unsigned		m_nNetRestart;		// passes left before a network change restarts (its message read)
 	boolean			m_bNetRestart;
+	boolean			m_bFilesTried;		// the catalog's files asked for, once a boot
 
 	// timing and sound
 	u64			m_nLastVSync;
@@ -769,10 +801,9 @@ CEmuKernel::CEmuKernel (const emu_machine_t *pMachine)
 	m_bHVSFailed (CKernelOptions::Get ()->GetAppOptionDecimal ("rmhvs", 1) == 0),	// the HVS's INTEGER, rmhvs=0
 						// turns it off (darkened frames: our alpha)
 	m_nHVSFrames (0),
-	m_bHVSArea (FALSE),
+	m_HVSKernel (CRMVideo::PlaneExact),
 	m_Scale (pMachine->small_picture ? EmuScaleInteger						// RaspMetal
-		 : ScreenRows (pMachine) > EMU_SCREEN_H ? TALL_DEFAULT				// RaspMetal
-		 : pMachine->pixel_shape != 0 ? EmuScaleShape : EmuScaleX3),			// RaspMetal
+		 : TALL_DEFAULT),			// RaspMetal (every machine's)
 	m_nCrop (CropIndex (pMachine->crop_rows)),	// RaspMetal: the machine's (MetalNext 256P since test 19)
 	m_bInvert (!pMachine->buttons_normal),	// RaspMetal: the PC Engine NORMAL
 	m_nSlot (1),
@@ -791,6 +822,7 @@ CEmuKernel::CEmuKernel (const emu_machine_t *pMachine)
 	m_nCardChanges (0),
 	m_nNetRestart (0),
 	m_bNetRestart (FALSE),
+	m_bFilesTried (FALSE),
 	m_nLastVSync (0),
 	m_nPeriodUs (16667),
 	m_nVSyncs (0),
@@ -996,6 +1028,7 @@ boolean CEmuKernel::Initialize (void)
 		m_Surface[i] = RMSafeArea (m_Full[i], m_nMarginX, m_nMarginY);
 	}
 	CRMVideo::ApplyAtBoot ();			// NTSC 4.43, PAL60
+	CRMVideo::CentreAtBoot ();			// the TV's centre (the card's cvbs_x, cvbs_y)
 	ResetChoices ();				// VIDEO's and OUTPUT's rows: this boot's (the standard shown, after ApplyAtBoot)
 
 	// the machine's framebuffer: 240 rows, plus its guard
@@ -1050,6 +1083,13 @@ void CEmuKernel::LoadSettings (void)
 		{
 			m_Scale = ScaleSetting (Line + 8);
 			if (strcmp (Line + 8, "crop") == 0) m_nCrop = 3;		// the old CROP 240P (a crop= line after it wins)
+			// before, one row had both: TV, WHOLE, 4:3, or X3, 4:3 (an aspect= line after it wins)
+			if (strcmp (Line + 8, "4:3") == 0) m_Aspect = EmuAspect43;
+			if (strcmp (Line + 8, "x3") == 0) m_Aspect = EmuAspectSquare;
+		}
+		else if (strncmp (Line, "aspect=", 7) == 0)	// RaspMetal
+		{
+			for (int i = 0; i < EmuAspects; i++) if (strcmp (Line + 7, s_AspectSetting[i]) == 0) m_Aspect = (TEmuAspect) i;
 		}
 		else if (strncmp (Line, "crop=", 5) == 0)	// RaspMetal: VIDEO CROP
 		{
@@ -1151,6 +1191,10 @@ void CEmuKernel::SaveSettings (void)
 	{
 		fprintf (pFile, "crop=%s\n", s_CropSetting[m_nCrop]);	// RaspMetal
 	}
+	else if (!m_pMachine->small_picture && !m_pMachine->tv_width)
+	{
+		fprintf (pFile, "aspect=%s\n", s_AspectSetting[m_Aspect]);	// RaspMetal
+	}
 	for (int k = 1; k < m_nMachineRows; k++)
 	{
 		fprintf (pFile, "setting%d=%d\n", k + 1, SavedRowValue (k));
@@ -1238,7 +1282,7 @@ void CEmuKernel::Scan (void)
 			if (rOther.size () == Game.Name.size () + 4 && rOther.compare (0, Game.Name.size (), Game.Name) == 0)
 			{
 				const std::string Suffix = rOther.substr (Game.Name.size ());
-				Game.bSave |= Suffix == ".sav";
+				Game.bSave |= Suffix == ".sav" || Suffix == ".dsv";	// (a disk's: METALNESS)
 				Game.nStates += Suffix.compare (0, 3, StateExt ()) == 0 ? 1 : 0;
 			}
 		}
@@ -1350,7 +1394,8 @@ void CEmuKernel::SaveBattery (boolean bForce)
 	{
 		return;
 	}
-	FILE *pFile = fopen (Path (m_Games[m_nLoaded], ".sav").c_str (), "wb");
+	const u64 nStart = CTimer::GetClockTicks64 ();
+	FILE *pFile = fopen (Path (m_Games[m_nLoaded], BatteryExt ()).c_str (), "wb");
 	if (pFile != 0)
 	{
 		fwrite (pRam, 1, nLen, pFile);
@@ -1358,7 +1403,7 @@ void CEmuKernel::SaveBattery (boolean bForce)
 		m_nBatteryCrc = nCrc;
 		m_Games[m_nLoaded].bSave = true;
 		m_Entries[m_nLoaded].bSave = true;
-		m_Logger.Write (From, LogNotice, "battery RAM saved (%u bytes)", (unsigned) nLen);
+		m_Logger.Write (From, LogNotice, "battery RAM saved (%u bytes, %u ms)", (unsigned) nLen, (unsigned) ((CTimer::GetClockTicks64 () - nStart) / 1000));
 	}
 }
 
@@ -1437,7 +1482,7 @@ boolean CEmuKernel::Load (unsigned nGame)
 	uint8_t *pRam = m_pMachine->battery != 0 ? m_pMachine->battery (&nLen) : 0;
 	if (pRam != 0 && nLen != 0)
 	{
-		FILE *pSave = fopen (Path (rGame, ".sav").c_str (), "rb");
+		FILE *pSave = fopen (Path (rGame, BatteryExt ()).c_str (), "rb");
 		if (pSave != 0)
 		{
 			fread (pRam, 1, nLen, pSave);
@@ -1653,15 +1698,15 @@ void CEmuKernel::RunFrame (void)
 		m_nGameHeight = G.nHeight;
 		m_nBars = 2;
 	}
-	if (m_pMachine->picture_size != 0 && m_nFrameScale == 1)
+	if ((m_pMachine->picture_size != 0 || AspectShown ()) && m_nFrameScale == 1)
 	{
 		ResizePicture (G, nBack);
 	}
 	const u64 nDrawStart = CTimer::GetClockTicks64 ();
 	if (m_nFrameScale == 1)			// RaspMetal: the Pi 3's and 4's INTEGER: the frame as it is, the HVS scales it
 	{
-		EmuCopyGame (m_Frame[nBack], G);
-		m_nPicW = G.nWidth;
+		EmuCopyGame (m_Frame[nBack], G, m_HVSKernel == CRMVideo::PlaneChosen ? 2 : 1);
+		m_nPicW = AspectShown () ? (int) m_nHVSOutW : G.nWidth;
 	}
 	else
 	{
@@ -1826,6 +1871,9 @@ void CEmuKernel::BuildMenu (void)
 			if (m_pMachine->tv_width) continue;	// RaspMetal: one picture
 			pLabel = "VIDEO SCALING";	m_Values[item] = ScaleLabel (m_Scale);	break;	// once PICTURE,
 										// once SCALING
+		case MenuAspect:			// RaspMetal: the shape apart from the scaling
+			if (!AspectShown ()) continue;
+			pLabel = "ASPECT RATIO";	m_Values[item] = s_AspectLabel[m_Aspect];	break;
 		case MenuPixels:
 			// composite's game width: the console's own (2.5 samples a pixel) or whole samples (2)
 			if (!m_bTV) continue;
@@ -1856,7 +1904,8 @@ void CEmuKernel::BuildMenu (void)
 			if (n < 2) continue;
 			m_nDisc = m_nDisc < 0 || m_nDisc >= n ? nNow : m_nDisc;
 			snprintf (Buffer, sizeof Buffer, "%d of %d", m_nDisc + 1, n);
-			pLabel = "DISC";	m_Values[item] = Buffer;	break;
+			pLabel = m_pMachine->disc_title != 0 ? m_pMachine->disc_title : "DISC";
+			m_Values[item] = m_pMachine->disc_label != 0 ? m_pMachine->disc_label (m_nDisc) : Buffer;	break;
 		}
 		case MenuPalette:
 			if (m_pMachine->palettes < 2) continue;
@@ -1905,6 +1954,7 @@ void CEmuKernel::MenuChange (int nDelta)
 	case MenuLoad:		m_nSlot = (m_nSlot - 1 + nDelta + 35) % 35 + 1;			break;
 	case MenuPicture:	StepScale (nDelta);							return;
 	case MenuCrop:		StepCrop (nDelta);							return;
+	case MenuAspect:	StepAspect (nDelta);							return;
 	case MenuTiming:	m_bOwnTiming = !m_bOwnTiming;						break;
 	case MenuButtons:	m_bInvert = !m_bInvert;							break;
 	case MenuReset:		m_bResetHard = !m_bResetHard;	m_bDirty = TRUE;			return;
@@ -2087,7 +2137,7 @@ TEmuScale CEmuKernel::GameScale (void) const
 		return !m_bTV ? EmuScaleFull43 : CRMVideo::IsInterlaced () ? EmuScaleTVFullI : EmuScaleTVFull;
 	}
 	if (!m_bTV && m_Scale == EmuScaleHW2 && m_nFrameScale == 0
-	    && m_State != StateGame)
+	    && (m_State != StateGame || (AspectShown () && m_bHVSFailed)))
 	{
 		return EmuScaleFiltered;	// RaspMetal: HW 2X / 3X behind the menu, at the display's size
 	}
@@ -2138,6 +2188,10 @@ TEmuGame CEmuKernel::Game (void) const
 		G.pPixels += (intptr_t) ((G.nHeight - nCrop) / 2) * G.nPitch;
 		G.nHeight = nCrop;
 	}
+	if (AspectShown ())				// RaspMetal
+	{
+		EmuSetAspect (&G, m_Aspect);
+	}
 
 	return G;
 }
@@ -2158,6 +2212,22 @@ boolean CEmuKernel::PixelsDiffer (void) const
 boolean CEmuKernel::CropShown (void) const
 {
 	return !m_bTV && ScreenRows (m_pMachine) > EMU_SCREEN_H && !m_pMachine->small_picture;
+}
+
+// RaspMetal: a machine of 240 rows with a choice of picture (the NES, the PC Engine, the Master
+// System), on HDMI 720p and 1080p
+boolean CEmuKernel::AspectShown (void) const
+{
+	return    !m_bTV && ScreenRows (m_pMachine) <= EMU_SCREEN_H && !m_pMachine->small_picture && !m_pMachine->tv_width
+	       && m_pMachine->picture_size == 0;
+}
+
+void CEmuKernel::StepAspect (int nDelta)
+{
+	m_Aspect = (TEmuAspect) ((m_Aspect + (nDelta < 0 ? -1 : 1) + EmuAspects) % EmuAspects);
+	m_nBars = 2;
+	m_bDirty = TRUE;
+	SaveSettings ();
 }
 
 void CEmuKernel::StepCrop (int nDelta)
@@ -2204,36 +2274,29 @@ unsigned CEmuKernel::HDMICurrent (void) const
 	return 0;
 }
 
-// RaspMetal: settings.txt's picture= as a scale this machine offers (an old "x3" is WHOLE for a
-// machine with a pixel shape, whose 720p is the same)
+// RaspMetal: settings.txt's picture= as a scale this machine offers (the old TV and 4:3 are AREA, WHOLE and
+// X3 INTEGER)
 TEmuScale CEmuKernel::ScaleSetting (const char *pName) const
 {
-	const boolean bShape = m_pMachine->pixel_shape != 0;
 	if (m_pMachine->small_picture)				// RaspMetal
 	{
 		return strcmp (pName, "filtered") == 0 ? EmuScaleFiltered : EmuScaleInteger;
 	}
-	if (ScreenRows (m_pMachine) > EMU_SCREEN_H)		// RaspMetal
-	{
-		if (strcmp (pName, "crop") == 0)	return EmuScaleInteger;	// with CROP 240P (LoadSettings)
-		if (strcmp (pName, "integer") == 0)	return EmuScaleInteger;
-		if (strcmp (pName, "filtered") == 0)	return EmuScaleFiltered;
-		if (strcmp (pName, "hw2") == 0 || strcmp (pName, "hw3") == 0)	return EmuScaleHW2;	// kept with AREA the default
-		return TALL_DEFAULT;			// none or unknown (the Pi 5's old INTEGER-only names too)
-	}
-	if (strcmp (pName, "4:3") == 0)			return EmuScale43;
-	if (bShape && strcmp (pName, "tv") == 0)	return EmuScaleShape;
-	if (bShape)					return EmuScaleWhole;
-	return EmuScaleX3;
+	if (strcmp (pName, "crop") == 0)	return EmuScaleInteger;	// with CROP 240P (LoadSettings)
+	if (strcmp (pName, "integer") == 0)	return EmuScaleInteger;
+	if (strcmp (pName, "filtered") == 0)	return EmuScaleFiltered;
+	if (strcmp (pName, "hw2") == 0 || strcmp (pName, "hw3") == 0)	return EmuScaleHW2;	// kept with AREA the default
+	if (   ScreenRows (m_pMachine) <= EMU_SCREEN_H
+	    && (strcmp (pName, "whole") == 0 || strcmp (pName, "x3") == 0))	return EmuScaleInteger;
+	return TALL_DEFAULT;			// none or unknown (the Pi 5's old INTEGER-only names too)
 }
 
 // RaspMetal: the PICTURE row's value nDelta (+1, -1) from the current one, in its machine's list
 TEmuScale CEmuKernel::NextScale (int nDelta) const
 {
-	const boolean bShape = m_pMachine->pixel_shape != 0, bTall = ScreenRows (m_pMachine) > EMU_SCREEN_H;
 	const boolean bSmall = m_pMachine->small_picture;	// RaspMetal
-	const TEmuScale *pList = bSmall ? s_SmallScales : bTall ? s_TallScales : bShape ? s_ShapeScales : s_PlainScales;
-	const int n = bSmall ? SMALL_SCALES : bTall ? TALL_SCALES : bShape ? 3 : 2;
+	const TEmuScale *pList = bSmall ? s_SmallScales : s_TallScales;
+	const int n = bSmall ? SMALL_SCALES : TALL_SCALES;
 	int i = 0;
 	while (i < n && pList[i] != m_Scale)
 	{
@@ -2249,11 +2312,6 @@ TEmuScale CEmuKernel::NextScale (int nDelta) const
 
 const char *CEmuKernel::ScaleLabel (TEmuScale Scale) const
 {
-	if (Scale == EmuScaleX3 && !m_bComposite && m_nScreenH >= 1080)
-	{
-		return "X4";			// whole pixels, 4 times
-	}
-
 	return s_GameScaleLabel[Scale];
 }
 
@@ -2286,7 +2344,7 @@ void CEmuKernel::HandleKey (unsigned nKey)
 	// RaspMetal: F6 VIDEO CROP, F7 VIDEO SCALING, at once, in the game and the menu
 	// (fkeys_own: in the menu only, the game's F6 and F7 being the machine's)
 	if ((nKey == RMKeyF1 + 5 || nKey == RMKeyF1 + 6) && (m_State == StateMenu || (m_State == StateGame && !m_pMachine->fkeys_own))
-	    && CropShown ())
+	    && (CropShown () || (AspectShown () && nKey == RMKeyF1 + 6)))	// F7 alone
 	{
 		if (nKey == RMKeyF1 + 5)
 		{
@@ -2519,6 +2577,13 @@ void CEmuKernel::BuildSettings (void)
 	// status line while it differs
 	Add (SetVideo, "VIDEO MODE", VideoValue (), VideoChosen () ? "now " + VideoNow () : std::string (), true, false, false,
 	     VideoAsk ());
+	for (int i = 0; i < 2 && CRMVideo::HasCRTOffset (); i++)	// composite's picture moved at once, for every app
+	{
+		const int n = CRMVideo::GetCRTOffset (i == 1);
+		const char *pWhere = i == 1 ? (n < 0 ? " up" : " down") : n < 0 ? " left" : " right";
+		Add (i == 1 ? SetCRTV : SetCRTH, i == 1 ? "CRT V OFFSET" : "CRT H OFFSET", (n > 0 ? "+" : "") + std::to_string (n),
+		     n != 0 ? std::to_string (n < 0 ? -n : n) + pWhere : std::string (), true, false, false);
+	}
 	if (m_bTV)		// the TV's frame's picture, on composite or HDMI 480p, 576p; only where NATIVE and SHARP differ
 	{			// (not MetalNext's 320 pixels, 640 samples either way)
 		if (PixelsDiffer ()) Add (SetPicture, "PIXELS", m_bSharp ? "SHARP" : "NATIVE", "scanline scaling", true, false, false);
@@ -2531,6 +2596,12 @@ void CEmuKernel::BuildSettings (void)
 		}
 		if (!m_pMachine->tv_width)	// one picture (the Mega Drive's): no row, as in the menu
 		Add (SetPicture, "VIDEO SCALING", ScaleLabel (m_Scale), "image scaling mode", true, false, false);
+		if (AspectShown ())
+		{
+			Add (SetAspect, "ASPECT RATIO", s_AspectLabel[m_Aspect],
+			       m_Aspect == EmuAspectTV ? "the console's shape" : m_Aspect == EmuAspect43 ? "stretched to 4:3" : "square pixels",
+			     true, false, false);
+		}
 	}
 	// the machine's rate or the display's
 	// the trade-off (they differ only where the display's rate isn't the program's)
@@ -2593,9 +2664,16 @@ void CEmuKernel::ChangeSetting (int nRow, int nDelta)
 		if (nDelta != 0) StepVideo (nDelta);
 		else DoVideo ();
 		return;
+	case SetCRTH:				// saved by rmvideo, the card's
+	case SetCRTV:
+		if (nDelta != 0) CRMVideo::StepCRTOffset (nKind == SetCRTV, nDelta < 0 ? -1 : 1);
+		return;
 	case SetPicture:
 		if (m_bTV) m_bSharp = !m_bSharp;
 		else m_Scale = NextScale (nDelta < 0 ? -1 : 1);
+		break;
+	case SetAspect:
+		m_Aspect = (TEmuAspect) ((m_Aspect + (nDelta < 0 ? -1 : 1) + EmuAspects) % EmuAspects);
 		break;
 	case SetCrop:
 		m_nCrop = (m_nCrop + (nDelta < 0 ? -1 : 1) + CROPS) % CROPS;
@@ -2922,7 +3000,7 @@ void CEmuKernel::SetFrameBuffer (unsigned nWidth, unsigned nHeight)
 	// to its place area-weighted; else HW 2X's, to the whole display by the filter chosen
 	const boolean bPlaced = bScaled && m_nHVSOutW != 0;
 	const CRMVideo::TPlaneKernel Kernel =   !bPlaced ? CRMVideo::PlaneChosen
-					      : m_bHVSArea ? CRMVideo::PlaneArea : CRMVideo::PlaneExact;
+					      : m_HVSKernel;
 	const unsigned nOutW = bPlaced ? m_nHVSOutW : bScaled ? m_nFullW : 0, nOutH = bPlaced ? m_nHVSOutH : bScaled ? m_nFullH : 0;
 	const unsigned nOutX = bPlaced ? m_nHVSOutX : 0, nOutY = bPlaced ? m_nHVSOutY : 0;
 	m_bPlane32 =    CRMVideo::SetPlane32 (0, m_pRAM[0], nWidth * 4, nWidth, nHeight, nOutW, nOutH, nOutX, nOutY, Kernel)
@@ -3008,7 +3086,23 @@ void CEmuKernel::UpdateFrameBuffer (void)
 		k = 1;
 		bArea = TRUE;
 	}
-	if (k == m_nFrameScale && (k == 0 || (G.nHeight == m_nFrameRows && bArea == m_bHVSArea)))
+	// a machine with ASPECT RATIO: every scale's frame placed by EmuPlace and scaled by the HVS, at its largest once
+	// (a PC Engine game changes its width as it runs: ResizePicture)
+	const boolean bPlaced = bGame && AspectShown () && !m_bHVSFailed;
+	const int nPlacedAs = (int) Scale * EmuAspects + m_Aspect;
+	if (bPlaced)
+	{
+		if (m_nFrameScale == 1 && m_nPlacedAs == nPlacedAs)
+		{
+			return;
+		}
+		k = 1;
+		m_nPlacedAs = nPlacedAs;
+	}
+	const CRMVideo::TPlaneKernel HVSKernel =   bPlaced && Scale == EmuScaleHW2 ? CRMVideo::PlaneChosen
+						 : bArea || (bPlaced && Scale == EmuScaleFiltered) ? CRMVideo::PlaneArea
+						 : CRMVideo::PlaneExact;
+	if (!bPlaced && k == m_nFrameScale && (k == 0 || (G.nHeight == m_nFrameRows && HVSKernel == m_HVSKernel)))
 	{
 		return;
 	}
@@ -3059,7 +3153,21 @@ void CEmuKernel::UpdateFrameBuffer (void)
 		nY = 0;
 		m_nPictureW = m_nPictureH = m_nPictureOf[0] = m_nPictureOf[1] = 0;	// ResizePicture's at the first frame
 	}
-	m_bHVSArea = bArea;
+	if (bPlaced)
+	{
+		TEmuGame Largest = G;
+		Largest.nWidth = m_pMachine->screen_width != 0 ? 352 : EMU_SCREEN_W;	// Game's most
+		const TEmuPlace P = EmuPlace (Largest, Scale, (int) m_nFullW, (int) m_nFullH);
+		const unsigned nTimes = Scale == EmuScaleHW2 ? 2 : 1;
+		nWidth = (unsigned) Largest.nWidth * nTimes;
+		nHeight = (unsigned) G.nHeight * nTimes;
+		nX = (unsigned) P.nX;
+		nY = (unsigned) P.nY;
+		nOutW = (unsigned) P.nWidth;
+		nOutH = (unsigned) P.nHeight;
+		m_nPictureW = m_nPictureH = m_nPictureOf[0] = m_nPictureOf[1] = 0;
+	}
+	m_HVSKernel = HVSKernel;
 	m_nHVSOutX = nX;			// the Pi 5's SetFrameBuffer scales to them (0: HW 2X's, or none)
 	m_nHVSOutY = nY;
 	m_nHVSOutW = nOutW;
@@ -3075,13 +3183,13 @@ void CEmuKernel::UpdateFrameBuffer (void)
 	if (k == 1)
 	{
 		CRMVideo::SetHVSScale (nWidth, nHeight, nX, nY, nOutW, nOutH, m_Frame[0].pPixels,
-				       (unsigned) m_Frame[0].nPitch * 4 * nHeight, bArea);
+				       (unsigned) m_Frame[0].nPitch * 4 * nHeight, HVSKernel);
 		m_nHVSFrames = 0;
 	}
 #else
 	if (k == 1 && !m_bPlane32)		// our lists refused: INTEGER (AREA) by the CPU, at the display's size
 	{
-		m_Logger.Write (From, LogWarning, "the HVS's lists refused: %s by the CPU", bArea ? "AREA" : "INTEGER");
+		m_Logger.Write (From, LogWarning, "the HVS's lists refused: %s by the CPU", s_GameScaleLabel[Scale]);
 		m_bHVSFailed = TRUE;
 		FullFrame ();
 		m_nBars = 2;
@@ -3090,13 +3198,13 @@ void CEmuKernel::UpdateFrameBuffer (void)
 	}
 #endif
 	m_Logger.Write (From, LogNotice, "frame %ux%u (%s)", nWidth, nHeight,
-			  k == 2 ? "the GPU scales it" : k == 1 && bArea ? "the HVS scales it, by area"
-			: k == 1 ? "the HVS scales it, whole multiples" : "screens");
+			  k == 2 ? "the GPU scales it" : k == 0 ? "screens" : HVSKernel == CRMVideo::PlaneArea ? "the HVS scales it, by area"
+			: HVSKernel == CRMVideo::PlaneChosen ? "the HVS scales it, smooth" : "the HVS scales it, whole multiples");
 	if (k == 0 && m_nLoaded >= 0)
 	{
 		for (unsigned i = 0; i < 2; i++)
 		{
-			EmuDrawGame (m_Frame[i], G, m_pMachine->picture_size != 0 ? EmuScaleFull43 : EmuScaleFiltered, true);
+			EmuDrawGame (m_Frame[i], G, m_pMachine->picture_size != 0 ? EmuScaleFull43 : AspectShown () ? GameScale () : EmuScaleFiltered, true);
 		}
 	}
 	m_nBars = 2;
@@ -3106,14 +3214,29 @@ void CEmuKernel::UpdateFrameBuffer (void)
 
 // RaspMetal: the picture's size changes with the frame about to be shown: the HVS's words for it go out with the
 // flip; the frame's surfaces take its size (the OSD and the toast are placed by it)
-void CEmuKernel::ResizePicture (const TEmuGame &G, unsigned nBack)
+// (and its place, for the machines with ASPECT RATIO; HW 2X's frame holds each pixel twice both ways)
+void CEmuKernel::ResizePicture (const TEmuGame &rGame, unsigned nBack)
 {
+	struct { int nWidth, nHeight; } G = {rGame.nWidth, rGame.nHeight};
+	if (AspectShown ())
+	{
+		const TEmuPlace P = EmuPlace (rGame, GameScale (), (int) m_nFullW, (int) m_nFullH);
+		m_nHVSOutX = (unsigned) P.nX;
+		m_nHVSOutY = (unsigned) P.nY;
+		m_nHVSOutW = (unsigned) P.nWidth;
+		m_nHVSOutH = (unsigned) P.nHeight;
+		if (m_HVSKernel == CRMVideo::PlaneChosen)
+		{
+			G.nWidth *= 2;
+			G.nHeight *= 2;
+		}
+	}
 #if RASPPI >= 5
 	const int nSize = G.nWidth << 16 | G.nHeight;
 	if (m_nPictureOf[nBack] != nSize && m_bPlane32)		// each page has a list of its own, this one not shown now
 	{
 		CRMVideo::SetPlane32 (nBack, m_Frame[nBack].pPixels, (unsigned) m_Frame[nBack].nPitch * 4, (unsigned) G.nWidth,
-				      (unsigned) G.nHeight, m_nHVSOutW, m_nHVSOutH, m_nHVSOutX, m_nHVSOutY, CRMVideo::PlaneArea);
+				      (unsigned) G.nHeight, m_nHVSOutW, m_nHVSOutH, m_nHVSOutX, m_nHVSOutY, m_HVSKernel);
 		m_nPictureOf[nBack] = nSize;
 	}
 #endif
@@ -3205,7 +3328,7 @@ void CEmuKernel::WaitFrame (void)
 		CRMVideo::FixHVSScale ();
 		if (!CRMVideo::HVSScaleSeen () && ++m_nHVSFrames > 50 && !m_bHVSFailed)
 		{
-			m_Logger.Write (From, LogWarning, "the HVS's plane not found: %s by the CPU", m_bHVSArea ? "AREA" : "INTEGER");
+			m_Logger.Write (From, LogWarning, "the HVS's plane not found: %s by the CPU", s_GameScaleLabel[GameScale ()]);
 			m_bHVSFailed = TRUE;		// UpdateFrameBuffer goes back to the display's size
 		}
 	}
@@ -3521,26 +3644,58 @@ void CEmuKernel::OsdSecond (boolean bStart)
 // The box at the top right: on the TV frame (composite, HDMI 480p, 576p) in the logical surface's safe area, put into the
 // page doubled as the screens are; on HDMI straight into the page, in a font for its size (HW 2X's frame of the game's size
 // is scaled up by the GPU: 16 x 8 there)
-// RaspMetal: a box drawn in cached memory made twice as wide, each pixel twice: for the Pi 3's and 4's HVS frame, whose
-// pixels are the game's half pixels (the Next's 720 across), so the box's pixels come out square
-static void DoubleAcross (std::vector<uint32_t> &rImage, int &rWidth, int nHeight, int *pRect)
+// RaspMetal: a box drawn in cached memory made larger, each pixel nAcross by nDown times: for the HVS's frames whose
+// pixels are finer than the game's (the Next's 720 across; HW 2X's), so the box's pixels come out square
+static void Enlarge (std::vector<uint32_t> &rImage, int &rWidth, int nHeight, int nAcross, int nDown, int *pRect)
 {
-	std::vector<uint32_t> Wide ((size_t) rWidth * 2 * nHeight);
-	for (int y = 0; y < nHeight; y++)
+	if (nAcross == 1 && nDown == 1)
 	{
-		for (int x = 0; x < rWidth; x++)
+		return;
+	}
+	const int nWide = rWidth * nAcross;
+	std::vector<uint32_t> Large ((size_t) nWide * nHeight * nDown);
+	for (int y = 0; y < nHeight * nDown; y++)
+	{
+		for (int x = 0; x < nWide; x++)
 		{
-			Wide[(size_t) y * rWidth * 2 + 2 * x] = Wide[(size_t) y * rWidth * 2 + 2 * x + 1] = rImage[(size_t) y * rWidth + x];
+			Large[(size_t) y * nWide + x] = rImage[(size_t) (y / nDown) * rWidth + x / nAcross];
 		}
 	}
-	rImage.swap (Wide);
-	rWidth *= 2;
-	pRect[0] *= 2;
-	pRect[2] *= 2;
+	rImage.swap (Large);
+	rWidth = nWide;
+	pRect[0] *= nAcross;
+	pRect[2] *= nAcross;
+	pRect[1] *= nDown;
+	pRect[3] *= nDown;
+}
+
+// The OSD's and the toast's look on HDMI for the frame drawn into: the display's own size (or HW 2X's of the tall machines), a
+// Terminus for it; a frame of the game's size (the machines and METALSTATION), 5 x 7 flush in the
+// corner, twice as large where the frame is twice as fine; MetalNext's half pixels, 8 x 8 twice across
+struct TOsdLook { const TRMFont *pFont; int nAcross, nDown; bool bFlush; };
+static TOsdLook OsdLook (const TRMSurface &F, bool bPlaced, bool bHalfPixels)
+{
+	if (bPlaced)
+	{
+		return {&fixed5x7, F.nWidth >= 500 ? 2 : 1, F.nHeight >= 400 ? 2 : 1, true};
+	}
+	if (bHalfPixels)
+	{
+		return {&vga8x8, 2, 1, false};
+	}
+	return {F.nHeight >= 1080 ? &terminusbold32x16 : F.nHeight >= 700 ? &terminusbold20x10 : &terminusbold16x8, 1, 1, false};
 }
 
 // RaspMetal: F6's, F7's toast for 1 s at the frame's bottom right, the OSD's look and font
 // for the frame's size (HW 2X's and the HVS's frames, the game's size, scaled up as the OSD is); its place drawn again after
+void CEmuKernel::Toast (const char *pTitle, const char *pValue)
+{
+	m_ToastTitle = pTitle;
+	m_ToastValue = pValue;
+	m_nToastUntil = CTimer::GetClockTicks64 () + 2000000;
+	m_pToastImageFont = 0;
+}
+
 void CEmuKernel::DrawToast (unsigned nBuffer)
 {
 	if (CTimer::GetClockTicks64 () >= m_nToastUntil || m_bTV)
@@ -3550,24 +3705,19 @@ void CEmuKernel::DrawToast (unsigned nBuffer)
 		return;
 	}
 	const TRMSurface &F = m_Frame[nBuffer];
-	// the HVS's frame (the game's rows, its half pixels): the 8 x 8 font, each pixel twice across (the HVS scales it up)
-	const boolean bSmall = m_nFrameScale == 1 && m_pMachine->picture_size != 0 && F.nHeight < 400;	// 240 rows, 256
-	const boolean bHalf = m_nFrameScale == 1 && (m_pMachine->half_pixels || (bSmall && F.nWidth >= 500));
-	const TRMFont &Font = bHalf || bSmall ? vga8x8 : F.nHeight >= 1080 ? terminusbold32x16 : F.nHeight >= 700 ? terminusbold20x10
-		: terminusbold16x8;
+	const boolean bHVS = m_nFrameScale == 1;
+	const TOsdLook Look = OsdLook (F, bHVS && (m_pMachine->picture_size != 0 || AspectShown ()), bHVS && m_pMachine->half_pixels);
+	const TRMFont &Font = *Look.pFont;
 	if (m_pToastImageFont != &Font)
 	{
 		int nW = 24 * Font.nWidth;
 		const int nH = 5 * Font.nHeight;	// the box with its margins
 		m_ToastImage.assign ((size_t) nW * nH, 0);
 		const TRMSurface O = {m_ToastImage.data (), nW, nH, nW};
-		EmuDrawToast (O, Font, m_ToastTitle.c_str (), m_ToastValue.c_str (), m_ToastRect);
-		if (bHalf)
-		{
-			DoubleAcross (m_ToastImage, nW, nH, m_ToastRect);
-		}
+		EmuDrawToast (O, Font, m_ToastTitle.c_str (), m_ToastValue.c_str (), m_ToastRect, Look.bFlush);
+		Enlarge (m_ToastImage, nW, nH, Look.nAcross, Look.nDown, m_ToastRect);
 		m_nToastImageW = nW;
-		m_nToastImageH = nH;
+		m_nToastImageH = nH * Look.nDown;
 		m_pToastImageFont = &Font;
 	}
 	const int fx = F.nWidth - m_nToastImageW + m_ToastRect[0], fy = F.nHeight - m_nToastImageH + m_ToastRect[1];
@@ -3616,10 +3766,9 @@ void CEmuKernel::DrawOsd (unsigned nBuffer)
 	// HDMI: the box drawn into cached memory when its figures or its font change (each glyph pixel written straight into the
 	// page, Device memory, cost 1.4 ms a frame on the 4B), then its rows copied into the page at the same top-right place
 	const TRMSurface &F = m_Frame[nBuffer];
-	const boolean bSmall = m_nFrameScale == 1 && m_pMachine->picture_size != 0 && F.nHeight < 400;	// 240 rows, 256
-	const boolean bHalf = m_nFrameScale == 1 && (m_pMachine->half_pixels || (bSmall && F.nWidth >= 500));	// as DrawToast
-	const TRMFont &Font = bHalf || bSmall ? vga8x8 : F.nHeight >= 1080 ? terminusbold32x16 : F.nHeight >= 700 ? terminusbold20x10
-		: terminusbold16x8;
+	const boolean bHVS = m_nFrameScale == 1;
+	const TOsdLook Look = OsdLook (F, bHVS && (m_pMachine->picture_size != 0 || AspectShown ()), bHVS && m_pMachine->half_pixels);
+	const TRMFont &Font = *Look.pFont;
 	if (m_pOsdImageFont != &Font)
 	{
 		int nW = 32 * Font.nWidth;
@@ -3627,11 +3776,8 @@ void CEmuKernel::DrawOsd (unsigned nBuffer)
 		m_OsdImage.assign ((size_t) nW * nH, 0);
 		const TRMSurface O = {m_OsdImage.data (), nW, nH, nW};
 		const u64 nR0 = CTimer::GetClockTicks64 ();
-		EmuDrawOsd (O, Font, M, m_OsdRect);
-		if (bHalf)
-		{
-			DoubleAcross (m_OsdImage, nW, nH, m_OsdRect);
-		}
+		EmuDrawOsd (O, Font, M, m_OsdRect, Look.bFlush);
+		Enlarge (m_OsdImage, nW, nH, Look.nAcross, Look.nDown, m_OsdRect);
 		m_nOsdImageW = nW;
 		const unsigned nRUs = (unsigned) (CTimer::GetClockTicks64 () - nR0);
 		m_nOsdRenderUsMax = nRUs > m_nOsdRenderUsMax ? nRUs : m_nOsdRenderUsMax;
@@ -3843,9 +3989,35 @@ int CEmuKernel::Run (void)
 	m_nLastVSync = CTimer::GetClockTicks64 ();
 	Present ();					// RaspMetal: the Pi 5's
 
+	if (CKernelOptions::Get ()->GetAppOptionDecimal ("rmdev", 0) == 1)	// RaspMetal: WatchdogTick
+	{
+		CString Error;
+		if (m_Files.IsMounted () && strcmp (CRMApps::Slot (), "root") != 0)
+		{
+			m_Apps.SetNext (0, &Error);	// the next boot is the launcher's, whatever happens here
+		}
+		s_nHeartbeat = CTimer::GetClockTicks64 ();
+		s_pWatchdog = &m_Watchdog;
+		m_Watchdog.Start (CBcmWatchdog::MaxTimeoutSeconds);
+		m_Timer.RegisterPeriodicHandler (WatchdogTick);
+		m_Logger.Write (From, LogNotice, "development: app.txt emptied, the watchdog on");
+	}
+
 	boolean bInGame = FALSE;			// the last pass ran the game (KeysIntoGame when it resumes)
 	while (!m_bExit)
 	{
+		s_nHeartbeat = CTimer::GetClockTicks64 ();
+		if (s_nHang != 0)			// the link's `hang`: a freeze on purpose, for the watchdog's test
+		{
+			if (s_nHang == 2)
+			{
+				__asm__ volatile ("msr daifset, #3");
+			}
+			for (;;)
+			{
+				__asm__ volatile ("yield");
+			}
+		}
 		const u64 nInput0 = CTimer::GetClockTicks64 ();		// RaspMetal: also the pass's start, for the OSD's BUSY
 		m_Input.Update ();
 		const unsigned nInputUs = (unsigned) (CTimer::GetClockTicks64 () - nInput0);
@@ -4154,6 +4326,10 @@ void CEmuKernel::InfoPass (void)
 	}
 }
 
+#ifdef EMU_CATALOG_FILES
+unsigned EmuCatalogFiles (const char *pId, const char *pHeading, std::string &rSaid);	// emu_catfiles.cpp
+#endif
+
 #ifdef EMU_RMNET
 // RaspMetal: NETWORK in the outer screen, each pass: the host's poll (JOIN's scan), the clock redrawn each
 // second while it shows, typed characters for its field, the file server's jobs; the clock started without a link
@@ -4185,6 +4361,30 @@ void CEmuKernel::NetPass (void)
 		m_bDirty = TRUE;		// the jobs on NETWORK, the lists read again
 	}
 	TakeNetHost ();
+#ifdef EMU_CATALOG_FILES
+	// the machine's files the card lacks (METALSTATION's BIOS), from the catalog: once a boot, in the outer
+	// screen (never over a game), as soon as the network is up; no question asked
+	if (!m_bFilesTried && m_State == StatePicker && m_pMachine->files_wanted != 0 && m_Net.IsRunning ())
+	{
+		m_bFilesTried = TRUE;
+		const char *pHeading = m_pMachine->files_wanted ();
+		if (pHeading != 0)
+		{
+			std::string Said;
+			const unsigned nGot = EmuCatalogFiles (m_pMachine->id, pHeading, Said);
+			if (!Said.empty ())
+			{
+				m_Message = nGot > 0 && m_pMachine->files_done != 0 ? m_pMachine->files_done : Said;
+			}
+			if (nGot > 0)
+			{
+				g_Files.nChanges++;	// the outer screen reads the card again (a `missing` notice goes)
+			}
+			m_Input.ClearPressed ();
+			m_bDirty = TRUE;
+		}
+	}
+#endif
 	if (m_pLink == 0 && CRMClock::Get () == 0 && m_Net.IsRunning ())
 	{
 		new CRMClock (m_Net.GetNet ());	// the time without the link (standalone)
@@ -4263,6 +4463,11 @@ void CEmuKernel::StartLink (void)
 	CRMVideo::Register (m_pLink);
 	m_pLink->Register ("load", CmdLoad, this, "load <n> or <path>: start game n (from games), or the one at a card path (spaces as one)");
 	m_pLink->Register ("emu", CmdEmu, this, "the state, the game, frames, late, sound");
+	if (s_pWatchdog != 0 || CKernelOptions::Get ()->GetAppOptionDecimal ("rmdev", 0) == 1)
+	{
+		m_pLink->Register ("guard", CmdGuard, this, "guard <s>: restart into the launcher unless said again within s seconds; 0: off");
+		m_pLink->Register ("hang", CmdHang, this, "hang [irq]: stop the loop (irq: interrupts off too), for the watchdog's test");
+	}
 	m_pLink->Register ("state", CmdState, this, "state save|load <1-9, A-Z>");
 	m_pLink->Register ("menu", CmdMenu, this, "open or close the menu");
 	m_pLink->Register ("tone", CmdTone, this, "tone <ms>: a 440 Hz square wave in place of the game's sound");
@@ -4274,6 +4479,24 @@ void CEmuKernel::StartLink (void)
 		m_Apps.Register (m_pLink);
 	}
 	m_pLink->Event ("boot", "app=%s ver=%s games=%u", m_pMachine->id, RM_BUILD, (unsigned) m_Games.size ());
+}
+
+boolean CEmuKernel::CmdGuard (int argc, char **argv, CString *pReply, void *pParam)
+{
+	if (argc >= 2)
+	{
+		s_nGuardAt = CTimer::GetClockTicks64 ();
+		s_nGuardUs = (u64) atoi (argv[1]) * 1000000;
+	}
+	pReply->Format ("guard=%u watchdog=%d", (unsigned) (s_nGuardUs / 1000000), s_pWatchdog != 0 ? 1 : 0);
+	return TRUE;
+}
+
+boolean CEmuKernel::CmdHang (int argc, char **argv, CString *pReply, void *pParam)
+{
+	s_nHang = argc >= 2 ? 2 : 1;
+	*pReply = "hanging at the next pass";
+	return TRUE;
 }
 
 boolean CEmuKernel::CmdGames (int argc, char **argv, CString *pReply, void *pParam)
@@ -4345,10 +4568,10 @@ boolean CEmuKernel::CmdEmu (int argc, char **argv, CString *pReply, void *pParam
 			pThis->m_Sound.GetStretchMax (), pThis->m_Sound.GetUnderruns (), pThis->m_Sound.GetPeak (),
 			pThis->m_CPU.GetClockRate () / 1000000);
 	CString Draw;		// RaspMetal: the picture's drawing (EmuDrawGame), average and most
-	Draw.Format (" draw_avg_us=%u draw_max_us=%u pic_w=%d crop=%s frame_scale=%d hvs_failed=%d",
+	Draw.Format (" draw_avg_us=%u draw_max_us=%u pic_w=%d crop=%s aspect=%s frame_scale=%d hvs_failed=%d",
 		     pThis->m_nDraws != 0 ? (unsigned) (pThis->m_nDrawUsSum / pThis->m_nDraws) : 0,
 		     pThis->m_nDrawUsMax, pThis->m_nPicW,	// RaspMetal: pic_w, the picture's width
-		     s_CropLabel[pThis->m_nCrop], pThis->m_nFrameScale, pThis->m_bHVSFailed ? 1 : 0);
+		     s_CropLabel[pThis->m_nCrop], pThis->AspectShown () ? s_AspectLabel[pThis->m_Aspect] : "-", pThis->m_nFrameScale, pThis->m_bHVSFailed ? 1 : 0);
 	pReply->Append (Draw);
 	CString Gain;		// RaspMetal: the sound's gain and the loudest sent after it and the limiter
 	CString Redraws;	// RaspMetal: the screens' and the menu's drawing, the longest since the last emu, and the last menu's parts
@@ -4583,6 +4806,7 @@ void CEmuKernel::RunTool (void)
 // (it may tear once where it changes: the copy starts wherever the HVS is)
 void CEmuKernel::ToolPump (void)
 {
+	s_nHeartbeat = CTimer::GetClockTicks64 ();
 	m_CPU.Update ();
 #if RASPPI >= 5
 	const int nLine = CRMVideo::GetHVSLine ();
@@ -4616,6 +4840,14 @@ void CEmuKernel::ToolReboot (void)
 	}
 	CRMClock::LeaveTime ();
 	reboot ();
+}
+
+extern "C" void emu_toast (const char *title, const char *value)
+{
+	if (s_pKernelNow != 0)
+	{
+		s_pKernelNow->Toast (title, value);
+	}
 }
 
 extern "C" void emu_progress (const emu_progress_t *progress)
